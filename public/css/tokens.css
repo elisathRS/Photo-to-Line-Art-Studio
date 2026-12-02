@@ -1,0 +1,330 @@
+/* ==========================================================================
+   Photo-to-Line-Art Studio: design tokens (owner: Sable)
+   Spec: docs/design/visual-spec.md
+   Rules
+   - Components read var(--token). No raw hex/px in components except 1px hairlines.
+   - Light is the default; dark follows the SYSTEM setting (no in-app theme switch).
+   - The coloring page is white paper + black ink in BOTH themes (it is what gets printed).
+   - Glass fallbacks live HERE, in the tokens, so components need no extra logic:
+       * prefers-reduced-transparency, no backdrop-filter support, forced-colors,
+         html[data-glass="solid"] (test hook for Vera) all swap glass for solid surfaces.
+       * components just write:  background: var(--glass-fill);
+                                 backdrop-filter: var(--glass-filter);
+                                 -webkit-backdrop-filter: var(--glass-filter);
+   - Style influence only: no Apple fonts, glyphs or wallpapers are shipped.
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---------- type ---------- */
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* sizes in rem (16px root): 13 / 15 / 17 / 22 / 28 / 34 px */
+  --text-caption: 0.8125rem;
+  --text-small: 0.9375rem;
+  --text-body: 1.0625rem;
+  --text-title-3: 1.375rem;
+  --text-title-2: 1.75rem;
+  --text-title-1: 2.125rem;
+  --leading-tight: 1.2;
+  --leading-normal: 1.35;
+  --leading-relaxed: 1.45;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --tracking-title: -0.01em;
+
+  /* ---------- colour: surfaces and text (light) ---------- */
+  --color-bg: #f2f2f7;               /* page background behind everything */
+  --color-surface: #ffffff;          /* solid cards, content pages */
+  --color-surface-sunken: #e8e8ee;   /* wells, slider track area */
+  --color-text: #111114;
+  --color-text-secondary: #3f3f46;
+  --color-text-on-accent: #ffffff;
+  --color-text-on-danger: #ffffff;
+  --color-separator: rgba(60, 60, 67, 0.22);
+
+  /* accent: --color-accent is for FILLS, rings and icons (>= 3:1).
+     --color-accent-text is for TEXT/links on glass (>= 4.5:1). */
+  --color-accent: #0a5bd3;
+  --color-accent-hover: #0850bd;
+  --color-accent-pressed: #0743a3;
+  --color-accent-text: #063d96;
+  --color-accent-soft: rgba(10, 91, 211, 0.12);
+
+  --color-danger: #b3261e;           /* fill (white label 6.5:1) */
+  --color-danger-hover: #9c211a;
+  --color-danger-pressed: #861c16;
+  --color-danger-text: #b3261e;      /* text on thick glass / solid (>= 4.5:1) */
+  --color-danger-soft: rgba(179, 38, 30, 0.12);
+
+  --color-success: #1b6e35;
+  --color-success-soft: rgba(27, 110, 53, 0.12);
+  --color-warning: #8a5300;
+  --color-warning-soft: rgba(138, 83, 0, 0.14);
+
+  /* control edges and unfilled tracks: >= 3:1 against thin glass over the busiest backdrop */
+  --color-control-edge: #5c5c66;
+  --color-control-track: rgba(60, 60, 67, 0.28);
+  --color-control-fill: #ffffff;     /* slider thumb, segmented selected pill */
+
+  /* the coloring page: never themed */
+  --color-paper: #ffffff;
+  --color-ink: #000000;
+  --paper-filter: none;              /* dark mode may soften the white (display only, never saved/printed) */
+  --paper-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 10px 30px rgba(0, 0, 0, 0.14);
+
+  /* ---------- glass materials ---------- */
+  /* thin  = toolbar and small floating controls (icons, short labels)
+     thick = panels, sheets, popovers, toasts, dialogs (body text lives here)
+     Never stack glass on glass more than once. Budget: <= 3 blurred surfaces on screen. */
+  --glass-fill: rgba(255, 255, 255, 0.72);
+  --glass-fill-thick: rgba(255, 255, 255, 0.88);
+  --glass-stroke: rgba(255, 255, 255, 0.6);
+  --glass-edge: rgba(0, 0, 0, 0.08);                 /* outer hairline so glass reads on white */
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.75);   /* 1px top-edge light */
+  --glass-blur: 24px;
+  --glass-saturate: 1.5;
+  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  --glass-fallback-fill: #f9f9fb;                    /* solid, same layout, reduced transparency / no blur */
+  --glass-fallback-stroke: rgba(60, 60, 67, 0.2);
+  --scrim: rgba(0, 0, 0, 0.35);                      /* dim layer behind dialogs and over bright photos */
+
+  /* ---------- shape ---------- */
+  --radius-xs: 6px;
+  --radius-s: 10px;
+  --radius-m: 14px;
+  --radius-l: 22px;
+  --radius-xl: 28px;
+  --radius-capsule: 999px;
+
+  /* ---------- spacing: 4px grid ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+
+  /* ---------- sizes and layout ---------- */
+  --target-min: 44px;                /* minimum hit region */
+  --control-height: 44px;
+  --control-height-s: 36px;          /* visual height of chips; hit area still padded to 44 */
+  --icon-size: 24px;
+  --icon-stroke: 2;
+  --toolbar-height: 56px;
+  --slider-track-height: 6px;
+  --slider-thumb-size: 28px;
+  --content-max: 1200px;
+  --reading-max: 68ch;               /* static content pages */
+  --panel-width: 340px;              /* controls panel in the two-pane layout */
+  --card-min: 160px;                 /* library grid: repeat(auto-fill, minmax(var(--card-min), 1fr)) */
+  /* Breakpoint (media queries cannot read variables): two panes at >= 900px. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* ---------- elevation ---------- */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.2);
+
+  /* ---------- focus ---------- */
+  --focus-color: var(--color-accent);
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --focus-halo: rgba(255, 255, 255, 0.9);   /* outer halo so the ring survives on photos */
+
+  /* ---------- motion ---------- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-fast: 150ms;              /* hover, press, chip toggle */
+  --motion-base: 200ms;              /* toast, popover */
+  --motion-slow: 250ms;              /* sheet and dialog morph */
+  --press-scale: 0.97;               /* removed under reduced motion */
+
+  /* ---------- layers ---------- */
+  --z-content: 0;
+  --z-chrome: 10;
+  --z-sheet: 20;
+  --z-toast: 30;
+  --z-overlay: 40;
+}
+
+/* ==========================================================================
+   Dark mode: follows the system. Glass gets near-black fill; paper stays white.
+   ========================================================================== */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f0f12;
+    --color-surface: #1c1c20;
+    --color-surface-sunken: #141417;
+    --color-text: #f4f4f6;
+    --color-text-secondary: #d0d0d8;
+    --color-text-on-accent: #0b0b0f;
+    --color-text-on-danger: #0b0b0f;
+    --color-separator: rgba(235, 235, 245, 0.2);
+
+    --color-accent: #5ea2ff;
+    --color-accent-hover: #7ab3ff;
+    --color-accent-pressed: #4a90f0;
+    --color-accent-text: #9ac7ff;
+    --color-accent-soft: rgba(94, 162, 255, 0.18);
+
+    --color-danger: #ff6a5f;
+    --color-danger-hover: #ff8076;
+    --color-danger-pressed: #f0574c;
+    --color-danger-text: #ff8a80;
+    --color-danger-soft: rgba(255, 106, 95, 0.18);
+
+    --color-success: #4cd080;
+    --color-success-soft: rgba(76, 208, 128, 0.18);
+    --color-warning: #ffb84d;
+    --color-warning-soft: rgba(255, 184, 77, 0.18);
+
+    --color-control-edge: #a0a0ac;
+    --color-control-track: rgba(235, 235, 245, 0.3);
+    --color-control-fill: #f4f4f6;
+
+    --paper-filter: brightness(0.94);   /* proposal: softens the white glow in dark UI; display only */
+    --paper-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.55);
+
+    --glass-fill: rgba(28, 28, 32, 0.78);
+    --glass-fill-thick: rgba(28, 28, 32, 0.9);
+    --glass-stroke: rgba(255, 255, 255, 0.14);
+    --glass-edge: rgba(255, 255, 255, 0.06);
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    --glass-fallback-fill: #1c1c20;
+    --glass-fallback-stroke: rgba(235, 235, 245, 0.2);
+    --scrim: rgba(0, 0, 0, 0.55);
+
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.65);
+
+    --focus-halo: rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* ==========================================================================
+   Fallbacks. All four routes end in the same solid surfaces, same layout.
+   (1) no backdrop-filter support  (2) reduced transparency
+   (3) test hook  html[data-glass="solid"]  (4) forced colors (below)
+   ========================================================================== */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-filter: none;
+    --glass-fill: var(--glass-fallback-fill);
+    --glass-fill-thick: var(--glass-fallback-fill);
+    --glass-stroke: var(--glass-fallback-stroke);
+    --glass-highlight: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-filter: none;
+    --glass-fill: var(--glass-fallback-fill);
+    --glass-fill-thick: var(--glass-fallback-fill);
+    --glass-stroke: var(--glass-fallback-stroke);
+    --glass-highlight: 0 0 0 0 transparent;
+    --scrim: rgba(0, 0, 0, 0.6);
+  }
+}
+
+html[data-glass="solid"] {
+  --glass-filter: none;
+  --glass-fill: var(--glass-fallback-fill);
+  --glass-fill-thick: var(--glass-fallback-fill);
+  --glass-stroke: var(--glass-fallback-stroke);
+  --glass-highlight: 0 0 0 0 transparent;
+}
+
+/* Increased contrast: thicker fills, firmer strokes, stronger secondary text. */
+@media (prefers-contrast: more) {
+  :root {
+    --glass-fill: var(--glass-fill-thick);
+    --glass-stroke: var(--color-control-edge);
+    --glass-edge: var(--color-control-edge);
+    --color-separator: var(--color-control-edge);
+    --color-control-track: var(--color-control-edge);
+    --focus-width: 3px;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion: no morphs, no scale, no parallax. State still changes instantly.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --press-scale: 1;
+  }
+}
+
+/* ==========================================================================
+   Forced colors (Windows High Contrast): system colours, visible borders and focus.
+   Glass becomes Canvas with a CanvasText border. Meaning never relies on fill alone.
+   ========================================================================== */
+@media (forced-colors: active) {
+  :root {
+    --glass-filter: none;
+    --glass-fill: Canvas;
+    --glass-fill-thick: Canvas;
+    --glass-stroke: CanvasText;
+    --glass-edge: CanvasText;
+    --glass-highlight: 0 0 0 0 transparent;
+    --glass-fallback-fill: Canvas;
+    --color-bg: Canvas;
+    --color-surface: Canvas;
+    --color-text: CanvasText;
+    --color-text-secondary: CanvasText;
+    --color-accent: Highlight;
+    --color-accent-text: LinkText;
+    --color-danger: CanvasText;
+    --color-danger-text: CanvasText;
+    --color-control-edge: ButtonText;
+    --color-control-track: ButtonText;
+    --focus-color: Highlight;
+    --focus-width: 3px;
+    --focus-halo: transparent;
+    --shadow-1: none;
+    --shadow-2: none;
+    --shadow-3: none;
+    --paper-filter: none;
+  }
+}
+
+/* ==========================================================================
+   Print: black ink on white paper, no glass, no shadows, no dark theme.
+   (Hiding .app-chrome and sizing the page image are Loom's print rules in styles.css.)
+   ========================================================================== */
+@media print {
+  :root {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-surface: #ffffff;
+    --color-text: #000000;
+    --color-text-secondary: #000000;
+    --glass-filter: none;
+    --glass-fill: #ffffff;
+    --glass-fill-thick: #ffffff;
+    --glass-stroke: transparent;
+    --glass-edge: transparent;
+    --glass-highlight: 0 0 0 0 transparent;
+    --paper-filter: none;
+    --paper-shadow: none;
+    --shadow-1: none;
+    --shadow-2: none;
+    --shadow-3: none;
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}
