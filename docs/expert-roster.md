@@ -180,3 +180,7 @@ From the validation and verification passes:
 4. Run tests in Firefox, Safari/WebKit and iOS, and with real 12 MP+ photos and the webcam. (**Vera**)
 5. On the first Netlify deploy, settle the ❓ items: 11 MB file upload, `.wasm` MIME, compression, ETags. (**Harbor**)
 6. Liquid Glass on the web: check contrast and `backdrop-filter` performance on low-end devices, with a `prefers-reduced-transparency` fallback. (**Sable**, **Loom**, **Vera**)
+
+## Built as Claude Code agents and skills
+
+This roster is implemented as project subagents in [`.claude/agents/`](../.claude/agents/) (one file per agent id) and project skills in [`.claude/skills/`](../.claude/skills/) (one folder per matrix row, 47 in total, in table order). Each agent's `skills:` list is generated from its ★ and ✓ marks above. The one exception is Vera: preloading is capped at 32 skills, so `offline-service-worker` is left out of her list (it's still invocable). How the team works is explained in [`CLAUDE.md`](../CLAUDE.md). Change this table and the agent files together (Quill's job).
