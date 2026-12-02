@@ -78,13 +78,32 @@ await run(async (browser) => {
   });
   check('failed save (DataCloneError) rolls back originals + pages + history (originals 0, pages 1, history 4 unchanged)', r4.rows.o === 0 && r4.rows.p === 1 && r4.rows.h === 4, JSON.stringify(r4));
 
-  // newest-first when two saves land in the same millisecond (createdAt tie)
+  // newest-first when saves land in the same millisecond (createdAt is strictly monotonic per tab: Math.max(Date.now(), last+1))
   const r5 = await page.evaluate(async () => {
-    const b = () => new Blob(['x']); const now = Date.now; Date.now = () => 1700000000000; // freeze clock: identical createdAt
+    const b = () => new Blob(['x']); const now = Date.now; const t = now.call(Date); Date.now = () => t; // freeze clock: same ms for every save
     try { for (const n of ['A', 'B', 'C']) await db.savePage({ name: n, page: b(), thumbnail: b() }); } finally { Date.now = now; }
-    return (await db.listPages()).filter((x) => x.createdAt === 1700000000000).map((x) => x.name).join('');
+    const l = (await db.listPages()).filter((x) => 'ABC'.includes(x.name));
+    return { order: l.map((x) => x.name).join(''), distinct: new Set(l.map((x) => x.createdAt)).size };
   });
-  check('ties on createdAt keep newest-saved first (C,B,A)', r5 === 'CBA', 'got ' + r5 + ' (ties currently ordered by random UUID: see findings)');
+  check('same-millisecond saves list newest-saved first (C,B,A), createdAt all distinct', r5.order === 'CBA' && r5.distinct === 3, JSON.stringify(r5));
+  // closed connection: db.js reopens once (self-heal); DbClosedError appears when the browser aborts the tx or the connection stays unusable
+  const rc = await page.evaluate(async () => {
+    const out = {};
+    const h = await db.openDB(); h.close(); // connection closed under the module
+    try { out.healed = (await db.listPages()).length; } catch (e) { out.healed = 'threw ' + e.name; }
+    const proto = IDBDatabase.prototype, orig = proto.transaction;
+    try {
+      proto.transaction = function (...a) { const tx = orig.apply(this, a); queueMicrotask(() => tx.abort()); return tx; }; // browser aborts the tx
+      try { await db.listPages(); out.abort = 'no throw'; } catch (e) { out.abort = [e.code, e.name, e instanceof db.DbClosedError].join('/'); }
+      proto.transaction = function () { throw new DOMException('closed', 'InvalidStateError'); }; // connection unusable even after reopen
+      try { await db.listPages(); out.invalid = 'no throw'; } catch (e) { out.invalid = [e.code, e.name, e instanceof db.DbClosedError].join('/'); }
+    } finally { proto.transaction = orig; }
+    out.after = (await db.listPages()).length >= 0;
+    return out;
+  });
+  check('connection closed under the module: next call reopens transparently', typeof rc.healed === 'number', JSON.stringify(rc));
+  check("aborted tx (AbortError) -> DbClosedError, code 'closed'", rc.abort === 'closed/DbClosedError/true', JSON.stringify(rc));
+  check("InvalidStateError after reopen retry -> DbClosedError, code 'closed'; module usable afterwards", rc.invalid === 'closed/DbClosedError/true' && rc.after === true, JSON.stringify(rc));
   const r6 = await page.evaluate(async () => (await db.listPages({ limit: 2 })).length);
   check('listPages({limit:2}) returns 2', r6 === 2, r6);
 
