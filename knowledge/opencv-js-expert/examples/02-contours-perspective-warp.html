@@ -1,0 +1,91 @@
+<!doctype html>
+<!--
+  Worked example 2: find a sheet of paper with contours and straighten it with a perspective warp.
+  Use case: a user photographs a printed coloring page at an angle; we find the page outline,
+  then warp it to a flat rectangle.
+  Shows: threshold → findContours (RETR_EXTERNAL) → largest contour (contourArea) →
+  approxPolyDP to 4 corners (arcLength-based epsilon) → corner ordering →
+  getPerspectiveTransform → warpPerspective, deleting the MatVector, every Mat taken from it,
+  and the point Mats.
+  Source docs: knowledge/opencv-js-expert/docs/04-contours.md, 05-perspective-warp.md
+-->
+<meta charset="utf-8">
+<title>Contours and perspective warp</title>
+<script src="/_tools/example-kit.js"></script>
+<script src="/vendor/opencv-4.13.0/opencv.js"></script>
+<canvas id="input" width="400" height="300"></canvas>
+<canvas id="output" width="200" height="280"></canvas>
+<script>
+// A white tilted quadrilateral ("the paper") on a dark table, with a black square printed in its middle.
+const PAPER = [[70, 40], [330, 70], [300, 270], [50, 230]]; // TL, TR, BR, BL (clockwise)
+function drawScene(ctx) {
+  ctx.fillStyle = '#333'; ctx.fillRect(0, 0, 400, 300);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); PAPER.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.fillRect(170, 130, 40, 40);
+}
+
+// Order 4 points as TL, TR, BR, BL using x+y (TL smallest, BR largest) and y−x (TR smallest, BL largest).
+function orderCorners(pts) {
+  const sum = pts.map(p => p.x + p.y), diff = pts.map(p => p.y - p.x);
+  const pick = (arr, f) => pts[arr.indexOf(f(...arr))];
+  return [pick(sum, Math.min), pick(diff, Math.min), pick(sum, Math.max), pick(diff, Math.max)];
+}
+
+function straightenPage(cv, imageData, outW, outH) {
+  const mats = []; const M = (m) => (mats.push(m), m);
+  try {
+    const src = M(cv.matFromImageData(imageData));
+    const gray = M(new cv.Mat()); cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    const bin = M(new cv.Mat()); cv.threshold(gray, bin, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU); // object must be white
+    const contours = M(new cv.MatVector()); const hierarchy = M(new cv.Mat());
+    cv.findContours(bin, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+
+    let best = null, bestArea = 0;
+    for (let i = 0; i < contours.size(); i++) {
+      const c = M(contours.get(i));            // a Mat taken from a MatVector must be deleted too
+      const area = cv.contourArea(c, false);
+      if (area > bestArea) { bestArea = area; best = c; }
+    }
+    if (!best) throw new Error('no contour found');
+    const approx = M(new cv.Mat());
+    cv.approxPolyDP(best, approx, 0.02 * cv.arcLength(best, true), true);
+    if (approx.rows !== 4) throw new Error('page outline is not a quadrilateral: ' + approx.rows + ' corners');
+
+    const pts = []; for (let i = 0; i < 4; i++) pts.push({ x: approx.data32S[i * 2], y: approx.data32S[i * 2 + 1] });
+    const [tl, tr, br, bl] = orderCorners(pts);
+    const srcPts = M(cv.matFromArray(4, 1, cv.CV_32FC2, [tl.x, tl.y, tr.x, tr.y, br.x, br.y, bl.x, bl.y]));
+    const dstPts = M(cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, outW - 1, 0, outW - 1, outH - 1, 0, outH - 1]));
+    const H = M(cv.getPerspectiveTransform(srcPts, dstPts));  // 3×3, CV_64F
+    const flat = M(new cv.Mat());
+    cv.warpPerspective(src, flat, H, new cv.Size(outW, outH), cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar());
+
+    const flatGray = M(new cv.Mat()); cv.cvtColor(flat, flatGray, cv.COLOR_RGBA2GRAY);
+    const cx = Math.round(outW / 2), cy = Math.round(outH / 2);
+    const out = new ImageData(new Uint8ClampedArray(flat.data), flat.cols, flat.rows); // copy before delete
+    return { contours: contours.size(), area: bestArea, corners: [tl, tr, br, bl],
+             meanGray: cv.mean(flatGray)[0], centre: flatGray.ucharPtr(cy, cx)[0],
+             nearCorner: flatGray.ucharPtr(5, 5)[0], out };
+  } finally {
+    for (const m of mats) if (!m.isDeleted()) m.delete();
+  }
+}
+
+whenOpenCvReady().then(({ cv }) => {
+  const ctx = document.getElementById('input').getContext('2d', { willReadFrequently: true });
+  drawScene(ctx);
+  const img = ctx.getImageData(0, 0, 400, 300);
+  const heapBefore = cv.HEAPU8.length;
+  const r = straightenPage(cv, img, 200, 280);
+
+  check('exactly one external contour (the page)', r.contours === 1, r.contours);
+  const near = (p, [x, y]) => Math.abs(p.x - x) <= 3 && Math.abs(p.y - y) <= 3;
+  check('4 corners found and ordered TL,TR,BR,BL', r.corners.every((p, i) => near(p, PAPER[i])), JSON.stringify(r.corners));
+  check('warped page corner is paper (white), not table', r.nearCorner > 200, r.nearCorner);
+  check('printed black square ends up in the centre', r.centre < 60, r.centre);
+  check('warped page is mostly white', r.meanGray > 200, r.meanGray.toFixed(1));
+  for (let i = 0; i < 20; i++) straightenPage(cv, img, 200, 280);
+  check('Wasm heap did not grow over 20 runs', cv.HEAPU8.length === heapBefore);
+  document.getElementById('output').getContext('2d').putImageData(r.out, 0, 0);
+  finish();
+}).catch(finish);
+</script>

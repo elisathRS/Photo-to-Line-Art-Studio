@@ -1,0 +1,51 @@
+/* Worked example 1a: design tokens for a Liquid-Glass-style web UI.
+   Every colour, size and effect is a custom property; components never hard-code values.
+   Light is the default; dark mode follows the SYSTEM setting (HIG: "Avoid offering an app-specific
+   appearance setting"). Reduced transparency swaps glass for a solid surface with the same layout.
+   Verified by 01-glass-toolbar.pw.mjs and 02-contrast-over-glass.test.mjs. */
+:root {
+  /* type: system font stack, never an embedded Apple font (HIG: "don't embed system fonts") */
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-body: 17px;            /* HIG iOS default body size */
+  --text-caption: 13px;         /* stays above the HIG iOS minimum of 11 pt */
+
+  /* colour (semantic names, not hues) */
+  --color-bg: #f2f2f7;
+  --color-text: #111114;
+  --color-text-secondary: #4a4a52;
+  --color-accent: #0a5bd3;
+  --color-danger: #c4271e;
+  --color-paper: #ffffff;       /* the coloring page itself: always white paper… */
+  --color-ink: #000000;         /* …with black ink, in both themes */
+
+  /* glass: translucent fill + blur; a dimming scrim is used when content behind is bright */
+  --glass-fill: rgba(255, 255, 255, 0.72);
+  --glass-stroke: rgba(255, 255, 255, 0.6);
+  --glass-blur: 24px;
+  --glass-fallback-fill: #f9f9fb;            /* solid, for reduced transparency / no backdrop-filter */
+  --glass-text: var(--color-text);
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --radius-capsule: 999px; --radius-l: 22px;
+  --target-min: 44px;                          /* HIG minimum hit region 44×44 pt */
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --motion-fast: 180ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f0f12;
+    --color-text: #f4f4f6;
+    --color-text-secondary: #b8b8c2;
+    --color-accent: #5ea2ff;
+    --color-danger: #ff6a5f;
+    --glass-fill: rgba(28, 28, 32, 0.66);
+    --glass-stroke: rgba(255, 255, 255, 0.14);
+    --glass-fallback-fill: #1c1c20;
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; }
+}

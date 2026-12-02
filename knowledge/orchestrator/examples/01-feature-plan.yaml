@@ -1,0 +1,43 @@
+# Worked example 1: Atlas's plan for one feature, as data.
+# Feature: "Pet preset" — a new preset tuned for fur, chosen from the style menu, saved with the page.
+# Checked by 01-check-plan.test.py against the ownership table in CLAUDE.md:
+#   every task has exactly one owner, every file belongs to that owner, tasks in the same wave
+#   never touch the same file, and every dependency points to an EARLIER wave.
+feature: pet-preset
+goal: Users can pick "Pet" in the style menu; the page is saved with style "pet" and re-opens with it.
+waves:
+  - wave: 1        # independent → started with several Agent calls in ONE turn
+    tasks:
+      - id: pipeline
+        owner: opencv-js-expert
+        files: [public/js/line-art.js, docs/01-opencv-js-functions-and-loading.md]
+        ask: Add PRESETS.pet (fur-friendly bilateral + Canny values); ink coverage 4–12 % on the 3 pet fixtures.
+      - id: storage
+        owner: indexeddb-expert
+        files: [public/js/db.js, docs/03-indexeddb-storage.md]
+        ask: Accept style "pet" in page records; no schema version bump needed (field already free-form) — prove it.
+      - id: copy
+        owner: ux-designer-apple-hig
+        files: [docs/design/copy.md]
+        ask: Menu label and VoiceOver hint for the Pet style.
+  - wave: 2        # needs wave 1's APIs and copy
+    tasks:
+      - id: ui
+        owner: frontend-engineer
+        files: [public/index.html, public/js/app.js]
+        depends_on: [pipeline, storage, copy]
+        ask: Add the menu item; pass style to engine.process and db.savePage.
+  - wave: 3
+    tasks:
+      - id: gate
+        owner: qa-test-engineer
+        files: [tests/presets.spec.mjs, docs/validation/README.md]
+        depends_on: [ui]
+        ask: Run the regression gate; add a test that a "pet" page round-trips through the library.
+  - wave: 4
+    tasks:
+      - id: ship
+        owner: netlify-release-engineer
+        files: [netlify.toml]
+        depends_on: [gate]
+        ask: Deploy Preview → verify-deploy → merge (no header change expected; confirm netlify.toml unchanged).

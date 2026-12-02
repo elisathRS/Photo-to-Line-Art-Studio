@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  Worked example 1: load a Wasm module the recommended way, and see why the MIME type matters.
+  Shows:
+  - WebAssembly.instantiateStreaming(fetch(url)) with the server sending Content-Type: application/wasm
+  - the same file with the wrong Content-Type: the promise rejects with a TypeError (MDN)
+  - the fallback that works with any Content-Type: fetch → arrayBuffer() → WebAssembly.instantiate
+  - WebAssembly.validate on the raw bytes
+  add.wasm is a 41-byte hand-assembled module (text form in add.wat).
+  Source docs: knowledge/wasm-expert/docs/02-loading-and-streaming.md, 05-application-wasm-mime.md
+  Netlify note: opencv.js 4.13.0 embeds its Wasm as base64 inside the .js, so this MIME rule only
+  matters if we switch to a split .js + .wasm build (see the opencv-build-variants skill).
+-->
+<meta charset="utf-8">
+<title>instantiateStreaming and application/wasm</title>
+<script src="/_tools/example-kit.js"></script>
+<script>
+(async () => {
+  const url = new URL('add.wasm', location.href).pathname;
+
+  const res = await fetch(url);
+  check('server sends Content-Type: application/wasm', res.headers.get('content-type') === 'application/wasm', res.headers.get('content-type'));
+  const { module, instance } = await WebAssembly.instantiateStreaming(res, {});
+  check('instantiateStreaming returns { module, instance }', module instanceof WebAssembly.Module && instance instanceof WebAssembly.Instance);
+  check('exported add(2, 40) === 42', instance.exports.add(2, 40) === 42);
+  check('module declares one export "add"', JSON.stringify(WebAssembly.Module.exports(module)) === '[{"name":"add","kind":"function"}]');
+
+  // Same bytes, wrong Content-Type (the test server's /__wrong-mime/ prefix).
+  let wrongMimeError = null;
+  try { await WebAssembly.instantiateStreaming(fetch('/__wrong-mime' + url), {}); }
+  catch (e) { wrongMimeError = e; }
+  check('wrong MIME type → instantiateStreaming rejects with TypeError', wrongMimeError instanceof TypeError, wrongMimeError && wrongMimeError.message);
+
+  // Fallback that ignores Content-Type: slower (no compile-while-downloading) but always works.
+  const bytes = await (await fetch('/__wrong-mime' + url)).arrayBuffer();
+  check('WebAssembly.validate(bytes) is true', WebAssembly.validate(bytes));
+  const fallback = await WebAssembly.instantiate(bytes, {});
+  check('arrayBuffer + WebAssembly.instantiate works with any MIME', fallback.instance.exports.add(20, 22) === 42);
+  finish();
+})().catch(finish);
+</script>

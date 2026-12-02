@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Worked example 1b: a glass toolbar floating over the photo (content layer), built on 01-tokens.css.
+     HIG Materials: Liquid Glass is for controls/navigation that float ABOVE content; don't use it in
+     the content layer; use it sparingly. Fallback: solid fill when transparency is reduced or
+     backdrop-filter is unsupported. Checked by 01-glass-toolbar.pw.mjs. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass toolbar</title>
+<link rel="stylesheet" href="01-tokens.css">
+<style>
+  body { margin: 0; font: var(--text-body)/1.35 var(--font-ui); color: var(--color-text); background: var(--color-bg); }
+  .canvas { height: 100vh; background: linear-gradient(135deg, #f7c76b, #5a7d3a 55%, #22313f); } /* stands in for the photo */
+  .toolbar {
+    position: fixed; left: var(--space-4); right: var(--space-4); bottom: var(--space-4);
+    display: flex; gap: var(--space-2); justify-content: center; padding: var(--space-2);
+    border-radius: var(--radius-capsule); border: 1px solid var(--glass-stroke);
+    background: var(--glass-fill); box-shadow: var(--shadow-2); color: var(--glass-text);
+  }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .toolbar { -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5); backdrop-filter: blur(var(--glass-blur)) saturate(1.5); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .toolbar { background: var(--glass-fallback-fill); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  .toolbar button {
+    min-width: var(--target-min); min-height: var(--target-min); padding: 0 var(--space-4);
+    border: 0; border-radius: var(--radius-capsule); background: transparent; color: inherit; font: inherit;
+    transition: background var(--motion-fast) ease-out;
+  }
+  .toolbar button:active { background: rgba(127, 127, 127, 0.25); }   /* HIG: always include a press state */
+  .toolbar button.primary { background: var(--color-accent); color: #fff; }
+  .toolbar button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+</style>
+<div class="canvas" role="img" aria-label="Photo preview"></div>
+<nav class="toolbar" aria-label="Page actions">
+  <button type="button">Choose photo</button>
+  <button type="button">Print</button>
+  <button type="button" class="primary">Save page</button>
+</nav>

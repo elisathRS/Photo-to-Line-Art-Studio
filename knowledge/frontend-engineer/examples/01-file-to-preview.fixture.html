@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Worked example 1: photo input → decoded bitmap → preview, without leaking memory.
+     <input type=file accept=image/* capture=environment>; createImageBitmap(file, {imageOrientation:'from-image'})
+     (applies EXIF rotation); draw to a canvas scaled to fit; show the original via an object URL and REVOKE it.
+     In the real app the ImageBitmap is transferred to the worker instead of drawn here.
+     Checked by 01-file-to-preview.pw.mjs. -->
+<meta charset="utf-8">
+<title>File to preview</title>
+<label for="photo">Choose photo</label>
+<input id="photo" type="file" accept="image/*" capture="environment">
+<p id="error" role="alert"></p>
+<canvas id="preview" width="1" height="1"></canvas>
+<img id="original" alt="Original photo">
+<script type="module">
+  const MAX_PREVIEW = 400;
+  const input = document.getElementById('photo');
+  let currentUrl = null;
+  window.revoked = [];                                   // for the test: which URLs were released
+
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    document.getElementById('error').textContent = '';
+    if (!file.type.startsWith('image/')) { document.getElementById('error').textContent = "This file type can't be opened here. Choose a JPEG or PNG photo."; return; }
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const scale = Math.min(1, MAX_PREVIEW / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.getElementById('preview');
+      canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      window.decoded = { width: bitmap.width, height: bitmap.height };
+      bitmap.close();                                     // free the decoded pixels now
+
+      if (currentUrl) { URL.revokeObjectURL(currentUrl); window.revoked.push(currentUrl); }
+      currentUrl = URL.createObjectURL(file);
+      document.getElementById('original').src = currentUrl;
+      window.currentUrl = currentUrl;
+    } catch (err) {
+      document.getElementById('error').textContent = "This file type can't be opened here. Choose a JPEG or PNG photo.";
+    }
+  });
+</script>

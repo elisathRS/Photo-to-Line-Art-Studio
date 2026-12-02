@@ -10,6 +10,8 @@ A coloring-page generator. The user uploads a photo or takes one with the webcam
 
 Background research, tested code and decisions are in [`docs/`](docs/README.md). Start there.
 
+Each agent also has its own knowledge folder, [`knowledge/<agent-id>/`](knowledge/README.md). It holds `docs/` (notes from the official documentation, with source links) and `examples/` (small worked examples, all runnable ones tested). Every agent file has a **Before you answer** section: read that folder first and prefer it over memory.
+
 ## The team
 
 Ten project subagents live in [`.claude/agents/`](.claude/agents/). They share 47 project skills in [`.claude/skills/`](.claude/skills/). Each agent preloads its skills through the `skills:` field, which follows the ★/✓ matrix in [`docs/expert-roster.md`](docs/expert-roster.md).
@@ -83,4 +85,4 @@ In a normal session, ask for it by name ("Use the orchestrator to …" or `@agen
 
 - Agents use `model: inherit`. Change it per agent in its frontmatter if needed.
 - **Preload limit.** `skills:` preloads at most 32 skills per agent. Vera has 33 in the roster, so `offline-service-worker` (optional, later) isn't preloaded for Vera. Any agent can still use it with the Skill tool.
-- **Changing the team.** Ask Quill (`meta-agent`) to make the change, keeping `docs/expert-roster.md` and the `skills:` lists in sync.
+- **Changing the team.** Ask Quill (`meta-agent`) to make the change, keeping `docs/expert-roster.md` and the `skills:` lists in sync. Then run `python3 knowledge/meta-agent/examples/03-validate-team.test.py`.

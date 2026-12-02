@@ -1,0 +1,1060 @@
+{
+  "ranAt": "2026-12-02T22:19:50.555Z",
+  "chromium": "158.0.8127.36",
+  "node": "v22.23.5",
+  "total": 24,
+  "passed": 24,
+  "results": [
+    {
+      "example": "frontend-engineer/examples/01-file-to-preview.pw.mjs",
+      "kind": "node",
+      "ms": 1802,
+      "pass": true,
+      "checks": [
+        {
+          "name": "file input is labelled \"Choose photo\"",
+          "pass": true
+        },
+        {
+          "name": "input accepts images and prefers the rear camera on phones",
+          "pass": true
+        },
+        {
+          "name": "decoded at full size 1200×800",
+          "pass": true
+        },
+        {
+          "name": "preview scaled to fit 400 px, aspect kept (400×267)",
+          "pass": true
+        },
+        {
+          "name": "original shown via a blob: object URL",
+          "pass": true
+        },
+        {
+          "name": "second photo: preview 200×400",
+          "pass": true
+        },
+        {
+          "name": "previous object URL was revoked",
+          "pass": true
+        },
+        {
+          "name": "non-image file shows the copy from Wren, with a next step",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "frontend-engineer/examples/02-latest-wins-preview.html",
+      "kind": "browser",
+      "ms": 730,
+      "pass": true,
+      "checks": [
+        {
+          "name": "debounce: 6 input events → 2 engine jobs (9 and 2)",
+          "pass": true,
+          "detail": "[9,2]"
+        },
+        {
+          "name": "the slow, stale job (9) was dropped when it finished late",
+          "pass": true,
+          "detail": "[9]"
+        },
+        {
+          "name": "only the latest result was applied",
+          "pass": true,
+          "detail": "[2]"
+        },
+        {
+          "name": "screen shows the final slider value",
+          "pass": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "example": "frontend-engineer/examples/03-print-page.pw.mjs",
+      "kind": "node",
+      "ms": 356,
+      "pass": true,
+      "checks": [
+        {
+          "name": "on screen the app chrome is visible",
+          "pass": true
+        },
+        {
+          "name": "in print media the app chrome is hidden",
+          "pass": true
+        },
+        {
+          "name": "in print media the coloring page is visible",
+          "pass": true
+        },
+        {
+          "name": "PDF has exactly one page — 1 page(s)",
+          "pass": true
+        },
+        {
+          "name": "page size is A4 portrait (595.92 × 842.88 pt ≈ 210 × 297 mm) — [594.95996,841.91998]",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "indexeddb-expert/examples/01-open-upgrade-migrate.html",
+      "kind": "browser",
+      "ms": 72,
+      "pass": true,
+      "checks": [
+        {
+          "name": "v1: version is 1",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "v1: stores pages + settings",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "v2: version is 2",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "v2: pages has indexes createdAt + tags",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "v2: tags index is multiEntry",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "v2: old record was migrated (tags: [])",
+          "pass": true,
+          "detail": "{\"id\":\"p1\",\"title\":\"Cat\",\"createdAt\":1,\"tags\":[]}"
+        },
+        {
+          "name": "opening an older version → VersionError",
+          "pass": true,
+          "detail": "VersionError"
+        },
+        {
+          "name": "open(name) without version → current version 2",
+          "pass": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "example": "indexeddb-expert/examples/02-atomic-save-blobs-index.html",
+      "kind": "browser",
+      "ms": 134,
+      "pass": true,
+      "checks": [
+        {
+          "name": "stored thumbnail comes back as a Blob",
+          "pass": true,
+          "detail": "image/png"
+        },
+        {
+          "name": "Blob decodes to the 64×64 image",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "index cursor \"prev\" lists newest first",
+          "pass": true,
+          "detail": "b,c,a"
+        },
+        {
+          "name": "duplicate add() aborts the transaction (ConstraintError)",
+          "pass": true,
+          "detail": "ConstraintError"
+        },
+        {
+          "name": "no partial write: 3 pages and 3 history rows",
+          "pass": true,
+          "detail": "3 pages, 3 history"
+        },
+        {
+          "name": "put() after a non-IDB await → TransactionInactiveError",
+          "pass": true,
+          "detail": "TransactionInactiveError"
+        },
+        {
+          "name": "objectStore() on the finished transaction → InvalidStateError",
+          "pass": true,
+          "detail": "InvalidStateError"
+        }
+      ]
+    },
+    {
+      "example": "indexeddb-expert/examples/03-blocked-upgrade.html",
+      "kind": "browser",
+      "ms": 367,
+      "pass": true,
+      "checks": [
+        {
+          "name": "A: new open fires \"blocked\" while the old connection is open",
+          "pass": true,
+          "detail": "blocked(old=1, new=2)"
+        },
+        {
+          "name": "A: upgrade has NOT run yet",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "A: after close(), upgrade runs and v2 opens",
+          "pass": true,
+          "detail": "blocked(old=1, new=2) → upgradeneeded"
+        },
+        {
+          "name": "B: old connection received versionchange 1→2",
+          "pass": true,
+          "detail": "1→2"
+        },
+        {
+          "name": "B: no \"blocked\" event; upgrade ran straight away",
+          "pass": true,
+          "detail": "upgradeneeded"
+        },
+        {
+          "name": "B: v2 open",
+          "pass": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "example": "meta-agent/examples/03-validate-team.test.py",
+      "kind": "python",
+      "ms": 63,
+      "pass": true,
+      "checks": [
+        {
+          "name": "47 project skills — 47",
+          "pass": true
+        },
+        {
+          "name": "every skill: name = folder, has a description ≤ 1,536 chars, body < 500 lines",
+          "pass": true
+        },
+        {
+          "name": "sample skill passes the same rules",
+          "pass": true
+        },
+        {
+          "name": "10 agents — frontend-engineer, indexeddb-expert, meta-agent, netlify-release-engineer, opencv-js-expert, orchestrator, qa-test-engineer, ui-designer-apple-liquid-glass, ux-designer-apple-hig, wasm-expert",
+          "pass": true
+        },
+        {
+          "name": "every agent: valid name, description, tools, ≤ 32 known preloadable skills, HANDOFF, 'Before you answer', knowledge docs+examples",
+          "pass": true
+        },
+        {
+          "name": "sample agent passes the same rules",
+          "pass": true
+        },
+        {
+          "name": "only the orchestrator has the Agent tool — orchestrator",
+          "pass": true
+        },
+        {
+          "name": "orchestrator's Agent(...) allowlist = the other 9 agents",
+          "pass": true
+        },
+        {
+          "name": "no Bash for the two designers (they write specs, not code)",
+          "pass": true
+        },
+        {
+          "name": "every skill is preloaded by at least one agent",
+          "pass": true
+        },
+        {
+          "name": "CLAUDE.md under 200 lines — 88 lines",
+          "pass": true
+        },
+        {
+          "name": "catches > 32 preloaded skills",
+          "pass": true
+        },
+        {
+          "name": "catches an unknown skill",
+          "pass": true
+        },
+        {
+          "name": "catches a missing 'Before you answer' section",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "netlify-release-engineer/examples/01-netlify-toml.test.py",
+      "kind": "python",
+      "ms": 32,
+      "pass": true,
+      "checks": [
+        {
+          "name": "parses as TOML",
+          "pass": true
+        },
+        {
+          "name": "publish directory is public/",
+          "pass": true
+        },
+        {
+          "name": "no build command (static files only)",
+          "pass": true
+        },
+        {
+          "name": "CSP present on every page",
+          "pass": true
+        },
+        {
+          "name": "CSP script-src allows 'unsafe-eval' (needed by opencv.js 4.13.0)",
+          "pass": true
+        },
+        {
+          "name": "connect-src is only 'self' + data: (photos stay on the device; data: for the embedded Wasm) — 'self' data:",
+          "pass": true
+        },
+        {
+          "name": "CSP allows blob: images (object-URL thumbnails)",
+          "pass": true
+        },
+        {
+          "name": "X-Content-Type-Options: nosniff",
+          "pass": true
+        },
+        {
+          "name": "camera allowed for our own origin only",
+          "pass": true
+        },
+        {
+          "name": "pinned opencv.js cached for a year and immutable — public, max-age=31536000, immutable",
+          "pass": true
+        },
+        {
+          "name": "immutable caching only on the versioned vendor path",
+          "pass": true
+        },
+        {
+          "name": "no SPA catch-all redirect",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "netlify-release-engineer/examples/02-verify-deploy.pw.mjs",
+      "kind": "node",
+      "ms": 819,
+      "pass": true,
+      "checks": [
+        {
+          "name": "read 2 [[headers]] rules from 01-netlify.toml — /*, /vendor/opencv-4.13.0/*",
+          "pass": true
+        },
+        {
+          "name": "verify-deploy.sh passes against the configured server — 7 checks passed",
+          "pass": true
+        },
+        {
+          "name": "verify-deploy.sh FAILS against a server missing the headers — 4 failing checks",
+          "pass": true
+        },
+        {
+          "name": "opencv.js 4.13.0 initialises under the deployed CSP — cv.Mat available, no CSP errors",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "opencv-js-expert/examples/01-canny-edges.html",
+      "kind": "browser",
+      "ms": 535,
+      "pass": true,
+      "checks": [
+        {
+          "name": "output has the input size",
+          "pass": true,
+          "detail": "320x240"
+        },
+        {
+          "name": "edges were found",
+          "pass": true,
+          "detail": "805 edge pixels"
+        },
+        {
+          "name": "rectangle top border is an edge (255)",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "flat area inside the rectangle has no edge (0)",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "Wasm heap did not grow over 30 runs",
+          "pass": true,
+          "detail": "134217728 bytes"
+        }
+      ]
+    },
+    {
+      "example": "opencv-js-expert/examples/02-contours-perspective-warp.html",
+      "kind": "browser",
+      "ms": 505,
+      "pass": true,
+      "checks": [
+        {
+          "name": "exactly one external contour (the page)",
+          "pass": true,
+          "detail": "1"
+        },
+        {
+          "name": "4 corners found and ordered TL,TR,BR,BL",
+          "pass": true,
+          "detail": "[{\"x\":70,\"y\":40},{\"x\":329,\"y\":70},{\"x\":299,\"y\":269},{\"x\":50,\"y\":229}]"
+        },
+        {
+          "name": "warped page corner is paper (white), not table",
+          "pass": true,
+          "detail": "255"
+        },
+        {
+          "name": "printed black square ends up in the centre",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "name": "warped page is mostly white",
+          "pass": true,
+          "detail": "246.4"
+        },
+        {
+          "name": "Wasm heap did not grow over 20 runs",
+          "pass": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "example": "opencv-js-expert/examples/03-adaptive-threshold-uneven-light.html",
+      "kind": "browser",
+      "ms": 496,
+      "pass": true,
+      "checks": [
+        {
+          "name": "global threshold fails: misses lines or floods background",
+          "pass": true,
+          "detail": "recall 60.7%, false positives 42.4%"
+        },
+        {
+          "name": "adaptive threshold finds ≥ 95% of line pixels",
+          "pass": true,
+          "detail": "100.0%"
+        },
+        {
+          "name": "adaptive threshold marks < 2% of background",
+          "pass": true,
+          "detail": "0.00%"
+        },
+        {
+          "name": "even blockSize throws a readable OpenCV assertion",
+          "pass": true,
+          "detail": "OpenCV(4.13.0) /home/ci/opencv/modules/imgproc/src/thresh.cpp:1909: error: (-215:Assertion failed) blockSize % 2 == 1 && blockSize > 1 in function 'adaptiveThreshold'"
+        }
+      ]
+    },
+    {
+      "example": "orchestrator/examples/01-check-plan.test.py",
+      "kind": "python",
+      "ms": 41,
+      "pass": true,
+      "checks": [
+        {
+          "name": "read 10 agents from the CLAUDE.md ownership table — frontend-engineer, indexeddb-expert, meta-agent, netlify-release-engineer, opencv-js-expert, orchestrator, qa-test-engineer, ui-designer-apple-liquid-glass, ux-designer-apple-hig, wasm-expert",
+          "pass": true
+        },
+        {
+          "name": "the worked plan has no ownership, collision or ordering problems",
+          "pass": true
+        },
+        {
+          "name": "wave 1 runs 3 experts in parallel",
+          "pass": true
+        },
+        {
+          "name": "the regression gate (Vera) comes before the deploy (Harbor)",
+          "pass": true
+        },
+        {
+          "name": "catches an expert editing a file it does not own",
+          "pass": true
+        },
+        {
+          "name": "catches two parallel tasks editing the same file",
+          "pass": true
+        },
+        {
+          "name": "catches a dependency on a later wave",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "qa-test-engineer/examples/01-idb-persists-across-reload.pw.mjs",
+      "kind": "node",
+      "ms": 725,
+      "pass": true,
+      "checks": [
+        {
+          "name": "starts empty in a fresh context",
+          "pass": true
+        },
+        {
+          "name": "two saves → two pages listed",
+          "pass": true
+        },
+        {
+          "name": "after reload the two pages are still there",
+          "pass": true
+        },
+        {
+          "name": "a second tab in the same context sees the same library",
+          "pass": true
+        },
+        {
+          "name": "a new browser context is isolated (empty library)",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "qa-test-engineer/examples/02-ink-coverage.test.mjs",
+      "kind": "node",
+      "ms": 38,
+      "pass": true,
+      "checks": [
+        {
+          "name": "clean line art is strictly binary",
+          "pass": true
+        },
+        {
+          "name": "ink coverage measured correctly (thickness 1 → 19 %) — 19.0%",
+          "pass": true
+        },
+        {
+          "name": "ink rises with thickness (monotonic) — 19% → 36% → 51%",
+          "pass": true
+        },
+        {
+          "name": "a single grey pixel is caught (not binary)",
+          "pass": true
+        },
+        {
+          "name": "a transparent pixel is caught (not binary)",
+          "pass": true
+        },
+        {
+          "name": "a non-monotonic slider is caught",
+          "pass": true
+        },
+        {
+          "name": "an all-white page is flagged as out of band",
+          "pass": true
+        },
+        {
+          "name": "an all-black page is flagged as out of band",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "qa-test-engineer/examples/03-axe-scan.pw.mjs",
+      "kind": "node",
+      "ms": 596,
+      "pass": true,
+      "checks": [
+        {
+          "name": "axe version is the pinned 4.14.1 — 4.14.1",
+          "pass": true
+        },
+        {
+          "name": "broken page: \"image-alt\" violation found — button-name, color-contrast, image-alt, label",
+          "pass": true
+        },
+        {
+          "name": "broken page: \"label\" violation found — button-name, color-contrast, image-alt, label",
+          "pass": true
+        },
+        {
+          "name": "broken page: \"color-contrast\" violation found — button-name, color-contrast, image-alt, label",
+          "pass": true
+        },
+        {
+          "name": "broken page: \"button-name\" violation found — button-name, color-contrast, image-alt, label",
+          "pass": true
+        },
+        {
+          "name": "fixed page: zero serious/critical violations (the gate) — none",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "ui-designer-apple-liquid-glass/examples/01-glass-toolbar.pw.mjs",
+      "kind": "node",
+      "ms": 380,
+      "pass": true,
+      "checks": [
+        {
+          "name": "light: glass uses backdrop-filter blur — blur(24px) saturate(1.5)",
+          "pass": true
+        },
+        {
+          "name": "light: glass fill is translucent — rgba(255, 255, 255, 0.72)",
+          "pass": true
+        },
+        {
+          "name": "every toolbar button is at least 44×44 px — [[141.59375,45.875],[68.203125,45.875],[114.203125,45.875]]",
+          "pass": true
+        },
+        {
+          "name": "dark: follows the system setting, fill becomes dark glass — rgba(28, 28, 32, 0.66)",
+          "pass": true
+        },
+        {
+          "name": "dark: text colour switches to light — rgb(244, 244, 246)",
+          "pass": true
+        },
+        {
+          "name": "reduced transparency: no blur — none",
+          "pass": true
+        },
+        {
+          "name": "reduced transparency: solid fallback fill — rgb(249, 249, 251)",
+          "pass": true
+        },
+        {
+          "name": "reduced motion: transitions take 0s — 0s",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "ui-designer-apple-liquid-glass/examples/02-contrast-over-glass.test.mjs",
+      "kind": "node",
+      "ms": 32,
+      "pass": true,
+      "checks": [
+        {
+          "name": "black on white is 21:1 — 21.00",
+          "pass": true
+        },
+        {
+          "name": "light glass over white: body text ≥ 4.5:1 — 18.85:1 (surface rgb 255,255,255)",
+          "pass": true
+        },
+        {
+          "name": "light glass over black: body text ≥ 4.5:1 — 9.50:1 (surface rgb 184,184,184)",
+          "pass": true
+        },
+        {
+          "name": "light glass over midGrey: body text ≥ 4.5:1 — 13.35:1 (surface rgb 217,217,217)",
+          "pass": true
+        },
+        {
+          "name": "light glass over saturated: body text ≥ 4.5:1 — 11.67:1 (surface rgb 240,192,192)",
+          "pass": true
+        },
+        {
+          "name": "dark glass over white: body text ≥ 4.5:1 — 4.98:1",
+          "pass": true
+        },
+        {
+          "name": "dark glass over black: body text ≥ 4.5:1 — 17.02:1",
+          "pass": true
+        },
+        {
+          "name": "dark glass over midGrey: body text ≥ 4.5:1 — 10.16:1",
+          "pass": true
+        },
+        {
+          "name": "dark glass over saturated: body text ≥ 4.5:1 — 12.01:1",
+          "pass": true
+        },
+        {
+          "name": "light fallback: text on #f9f9fb ≥ 4.5:1 — 17.93",
+          "pass": true
+        },
+        {
+          "name": "dark fallback: text on #1c1c20 ≥ 4.5:1 — 15.46",
+          "pass": true
+        },
+        {
+          "name": "secondary text (light) on fallback ≥ 4.5:1 — 8.35",
+          "pass": true
+        },
+        {
+          "name": "white label on accent button ≥ 4.5:1 — 6.09",
+          "pass": true
+        },
+        {
+          "name": "clear glass over a white photo: white text fails (expected) — 1.00",
+          "pass": true
+        },
+        {
+          "name": "…35 % dimming helps but is not enough for body text (expected) — 1.98",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "ui-designer-apple-liquid-glass/examples/03-icons.test.py",
+      "kind": "python",
+      "ms": 33,
+      "pass": true,
+      "checks": [
+        {
+          "name": "SVG parses as XML",
+          "pass": true
+        },
+        {
+          "name": "defines at least 6 icons — 6",
+          "pass": true
+        },
+        {
+          "name": "icon-camera: viewBox 0 0 24 24",
+          "pass": true
+        },
+        {
+          "name": "icon-camera: stroke=currentColor, fill=none",
+          "pass": true
+        },
+        {
+          "name": "icon-camera: has a <title>",
+          "pass": true
+        },
+        {
+          "name": "icon-photo: viewBox 0 0 24 24",
+          "pass": true
+        },
+        {
+          "name": "icon-photo: stroke=currentColor, fill=none",
+          "pass": true
+        },
+        {
+          "name": "icon-photo: has a <title>",
+          "pass": true
+        },
+        {
+          "name": "icon-sliders: viewBox 0 0 24 24",
+          "pass": true
+        },
+        {
+          "name": "icon-sliders: stroke=currentColor, fill=none",
+          "pass": true
+        },
+        {
+          "name": "icon-sliders: has a <title>",
+          "pass": true
+        },
+        {
+          "name": "icon-save: viewBox 0 0 24 24",
+          "pass": true
+        },
+        {
+          "name": "icon-save: stroke=currentColor, fill=none",
+          "pass": true
+        },
+        {
+          "name": "icon-save: has a <title>",
+          "pass": true
+        },
+        {
+          "name": "icon-print: viewBox 0 0 24 24",
+          "pass": true
+        },
+        {
+          "name": "icon-print: stroke=currentColor, fill=none",
+          "pass": true
+        },
+        {
+          "name": "icon-print: has a <title>",
+          "pass": true
+        },
+        {
+          "name": "icon-trash: viewBox 0 0 24 24",
+          "pass": true
+        },
+        {
+          "name": "icon-trash: stroke=currentColor, fill=none",
+          "pass": true
+        },
+        {
+          "name": "icon-trash: has a <title>",
+          "pass": true
+        },
+        {
+          "name": "no hard-coded colours (#hex or rgb())",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "ux-designer-apple-hig/examples/02-copy-lint.test.mjs",
+      "kind": "node",
+      "ms": 35,
+      "pass": true,
+      "checks": [
+        {
+          "name": "no \"oops\"/\"uh-oh\"/\"whoops\" interjections",
+          "pass": true
+        },
+        {
+          "name": "every button label starts with a verb — 14 labels",
+          "pass": true
+        },
+        {
+          "name": "no \"OK\" buttons",
+          "pass": true
+        },
+        {
+          "name": "every error says what to do (an action, or \"Close…\"/\"Try…\")",
+          "pass": true
+        },
+        {
+          "name": "errors do not blame the user (\"you failed\", \"invalid\", \"illegal\")",
+          "pass": true
+        },
+        {
+          "name": "empty state has actions",
+          "pass": true
+        },
+        {
+          "name": "alerts with a destructive action include Cancel",
+          "pass": true
+        },
+        {
+          "name": "destructive button repeats the action, not \"Yes\"",
+          "pass": true
+        },
+        {
+          "name": "single delete uses an Undo toast, not an alert",
+          "pass": true
+        },
+        {
+          "name": "every copy key in the flow spec is defined — 8 keys",
+          "pass": true
+        },
+        {
+          "name": "toasts ≤ 40 characters",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "ux-designer-apple-hig/examples/03-detail-slider.pw.mjs",
+      "kind": "node",
+      "ms": 446,
+      "pass": true,
+      "checks": [
+        {
+          "name": "slider is found by role + accessible name \"Detail\"",
+          "pass": true
+        },
+        {
+          "name": "accessible description comes from the hint",
+          "pass": true
+        },
+        {
+          "name": "touch target is at least 44 px tall — 44px",
+          "pass": true
+        },
+        {
+          "name": "Tab moves focus to the slider",
+          "pass": true
+        },
+        {
+          "name": "focus ring is visible (:focus-visible outline)",
+          "pass": true
+        },
+        {
+          "name": "ArrowRight increases the value (min leading, max trailing)",
+          "pass": true
+        },
+        {
+          "name": "aria-valuetext describes the value in words",
+          "pass": true
+        },
+        {
+          "name": "visible value updates",
+          "pass": true
+        },
+        {
+          "name": "Home jumps to the minimum (1)",
+          "pass": true
+        },
+        {
+          "name": "End jumps to the maximum (10)",
+          "pass": true
+        },
+        {
+          "name": "status is announced via a polite live region",
+          "pass": true
+        }
+      ],
+      "exitCode": 0
+    },
+    {
+      "example": "wasm-expert/examples/01-instantiate-streaming-mime.html",
+      "kind": "browser",
+      "ms": 87,
+      "pass": true,
+      "checks": [
+        {
+          "name": "server sends Content-Type: application/wasm",
+          "pass": true,
+          "detail": "application/wasm"
+        },
+        {
+          "name": "instantiateStreaming returns { module, instance }",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "exported add(2, 40) === 42",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "module declares one export \"add\"",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "wrong MIME type → instantiateStreaming rejects with TypeError",
+          "pass": true,
+          "detail": "Failed to execute 'compile' on 'WebAssembly': Incorrect response MIME type. Expected 'application/wasm'."
+        },
+        {
+          "name": "WebAssembly.validate(bytes) is true",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "arrayBuffer + WebAssembly.instantiate works with any MIME",
+          "pass": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "example": "wasm-expert/examples/02-memory-grow-detach.html",
+      "kind": "browser",
+      "ms": 77,
+      "pass": true,
+      "checks": [
+        {
+          "name": "initial: 1 page = 64 KiB",
+          "pass": true,
+          "detail": "65536"
+        },
+        {
+          "name": "grow(1) returns the previous size in pages",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "old ArrayBuffer is detached (byteLength 0)",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "old typed-array view is now empty",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "memory.buffer is a new 128 KiB buffer",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "data survived the grow (read via a fresh view)",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "even grow(0) detaches the previous buffer",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "growing past maximum (2 + 9 > 10 pages) throws RangeError",
+          "pass": true,
+          "detail": "WebAssembly.Memory.grow(): Maximum memory size exceeded"
+        }
+      ]
+    },
+    {
+      "example": "wasm-expert/examples/03-worker-module-transfer.html",
+      "kind": "browser",
+      "ms": 89,
+      "pass": true,
+      "checks": [
+        {
+          "name": "worker instantiated the Module it received",
+          "pass": true,
+          "detail": "{\"id\":1,\"ok\":true,\"add\":42,\"hasImportScripts\":true}"
+        },
+        {
+          "name": "worker can call importScripts (classic worker)",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "transferred buffer is detached on the main thread",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "worker received all 1 MiB and summed it",
+          "pass": true,
+          "detail": "1048576"
+        },
+        {
+          "name": "worker transferred a result buffer back",
+          "pass": true,
+          "detail": ""
+        },
+        {
+          "name": "no pending requests left",
+          "pass": true,
+          "detail": ""
+        }
+      ]
+    }
+  ]
+}

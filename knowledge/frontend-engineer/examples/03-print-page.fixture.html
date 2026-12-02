@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Worked example 3: print only the coloring page, on A4, scaled to fit inside the margins.
+     @page sets paper size and margins; @media print hides the app chrome; the image keeps its aspect.
+     Checked by 03-print-page.pw.mjs (print-media emulation + a real PDF from Chromium). -->
+<meta charset="utf-8">
+<title>Print a coloring page</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  body { margin: 0; font: 17px system-ui, sans-serif; }
+  .app-chrome { padding: 12px; background: #eee; }
+  .page { display: block; margin: 0 auto; max-width: 100%; }
+  @media print {
+    .app-chrome { display: none; }
+    body { background: #fff; }
+    .page { width: 100%; height: auto; max-height: calc(297mm - 24mm); object-fit: contain; break-inside: avoid; }
+  }
+</style>
+<header class="app-chrome"><button>Print</button> <button>Save page</button></header>
+<main><img class="page" alt="Coloring page: test pattern" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='2000'%3E%3Crect width='1600' height='2000' fill='white'/%3E%3Ccircle cx='800' cy='1000' r='600' fill='none' stroke='black' stroke-width='12'/%3E%3C/svg%3E"></main>

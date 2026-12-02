@@ -1,0 +1,40 @@
+<!doctype html>
+<!--
+  Worked example 3: compile once on the main thread, run in a classic Web Worker, transfer pixels.
+  Shows:
+  - WebAssembly.compileStreaming → a WebAssembly.Module, which MDN says can be shared with workers via postMessage
+  - a classic worker (new Worker(url), no {type:'module'}): the kind that can use importScripts(), as opencv.js needs
+  - transferring an ArrayBuffer (zero copy): after postMessage it is detached on the sender side
+  - request ids so replies match requests, and terminate() to stop the worker
+  Source docs: knowledge/wasm-expert/docs/01-modules-and-instances.md, 04-web-workers-and-transfer.md
+-->
+<meta charset="utf-8">
+<title>Wasm module in a worker with transferables</title>
+<script src="/_tools/example-kit.js"></script>
+<script>
+(async () => {
+  const module = await WebAssembly.compileStreaming(fetch('add.wasm'));
+  const worker = new Worker('03-worker-module-transfer.worker.js');   // classic worker
+  const pending = new Map(); let nextId = 1;
+  worker.onmessage = (e) => { const p = pending.get(e.data.id); pending.delete(e.data.id); p && p.resolve(e.data); };
+  worker.onerror = (e) => finish(new Error('worker error: ' + e.message));
+  const call = (msg, transfer = []) => new Promise((resolve) => {
+    const id = nextId++; pending.set(id, { resolve }); worker.postMessage({ id, ...msg }, transfer);
+  });
+
+  const init = await call({ type: 'init', module });
+  check('worker instantiated the Module it received', init.ok && init.add === 42, JSON.stringify(init));
+  check('worker can call importScripts (classic worker)', init.hasImportScripts === true);
+
+  const pixels = new Uint8Array(1024 * 1024).fill(1);    // 1 MiB "image"
+  const buffer = pixels.buffer;
+  const reply = call({ type: 'sum', buffer }, [buffer]); // transfer, don't copy
+  check('transferred buffer is detached on the main thread', buffer.byteLength === 0);
+  const r = await reply;
+  check('worker received all 1 MiB and summed it', r.sum === 1024 * 1024, r.sum);
+  check('worker transferred a result buffer back', r.buffer.byteLength === 4 && new Uint32Array(r.buffer)[0] === 1024 * 1024);
+  check('no pending requests left', pending.size === 0);
+  worker.terminate();
+  finish();
+})().catch(finish);
+</script>

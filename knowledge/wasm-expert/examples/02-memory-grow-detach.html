@@ -1,0 +1,38 @@
+<!doctype html>
+<!--
+  Worked example 2: WebAssembly.Memory pages, maximum, and detachment when memory grows.
+  Why it matters: OpenCV.js's heap is one WebAssembly.Memory. A typed-array view such as mat.data
+  or cv.HEAPU8 taken before the heap grows becomes a detached, zero-length view afterwards.
+  So: copy pixel data out immediately (new Uint8ClampedArray(mat.data)) and never keep views across calls.
+  Shows: page size (64 KiB), grow() returning the old size in pages, detachment (MDN: "Every call to grow
+  will detach any references to the old buffer, even for grow(0)!"), and the RangeError past `maximum`.
+  Source docs: knowledge/wasm-expert/docs/03-memory.md
+-->
+<meta charset="utf-8">
+<title>Memory.grow detaches old views</title>
+<script src="/_tools/example-kit.js"></script>
+<script>
+try {
+  const PAGE = 65536;
+  const memory = new WebAssembly.Memory({ initial: 1, maximum: 10 });
+  check('initial: 1 page = 64 KiB', memory.buffer.byteLength === PAGE, memory.buffer.byteLength);
+
+  const oldBuffer = memory.buffer;
+  const view = new Uint8Array(oldBuffer);
+  view[0] = 42;
+
+  const previousPages = memory.grow(1);
+  check('grow(1) returns the previous size in pages', previousPages === 1);
+  check('old ArrayBuffer is detached (byteLength 0)', oldBuffer.byteLength === 0);
+  check('old typed-array view is now empty', view.length === 0);
+  check('memory.buffer is a new 128 KiB buffer', memory.buffer.byteLength === 2 * PAGE);
+  check('data survived the grow (read via a fresh view)', new Uint8Array(memory.buffer)[0] === 42);
+
+  const before0 = memory.buffer; memory.grow(0);
+  check('even grow(0) detaches the previous buffer', before0.byteLength === 0);
+
+  let err = null; try { memory.grow(9); } catch (e) { err = e; }
+  check('growing past maximum (2 + 9 > 10 pages) throws RangeError', err instanceof RangeError, err && err.message);
+  finish();
+} catch (e) { finish(e); }
+</script>

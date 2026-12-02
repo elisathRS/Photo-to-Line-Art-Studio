@@ -1,0 +1,28 @@
+# Worked example 1: netlify.toml for the static Line-Art Studio (no build step, no functions, no redirects).
+# Syntax per docs.netlify.com "File-based configuration" and "Custom headers" (see ../docs/).
+# Checked by 01-netlify-toml.test.py; served locally with these headers by 02-verify-deploy.pw.mjs.
+
+[build]
+  publish = "public"          # the folder Netlify serves as the site root
+  # no `command`: files are deployed exactly as committed
+
+# Every page: security headers.
+# CSP: opencv.js 4.13.0 needs 'unsafe-eval' ('wasm-unsafe-eval' alone fails — tested in docs/validation),
+# and connect-src must allow data: because the single-file build fetch()es its embedded Wasm from a data: URL
+# (docs/04 §CSP; 02-verify-deploy.pw.mjs shows the violation without it).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; connect-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+
+# The pinned engine: the path contains the version, so it can be cached forever.
+[[headers]]
+  for = "/vendor/opencv-4.13.0/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Deliberately NO `[[redirects]] from = "/*" to = "/index.html" status = 200`:
+# a typo'd /vendor path would then return HTML with 200 instead of a clear 404 (docs/05 failure mode A).

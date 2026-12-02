@@ -1,0 +1,16 @@
+{
+  "library.empty":        { "kind": "empty",   "text": "Turn any photo into a coloring page. Choose a photo or use your camera to start.", "actions": ["Choose photo", "Use camera"] },
+  "save.inProgress":      { "kind": "status",  "text": "Saving…" },
+  "save.success":         { "kind": "toast",   "text": "Saved to your library", "actions": ["Open"] },
+  "delete.undo":          { "kind": "toast",   "text": "Page deleted", "actions": ["Undo"] },
+  "deleteAll.confirm":    { "kind": "alert",   "title": "Delete all pages?", "text": "This removes every page from this device. You can't undo this.", "actions": ["Delete all pages", "Cancel"], "destructive": "Delete all pages" },
+  "error.engineLoad":     { "kind": "error",   "text": "The drawing engine didn't load. Check your connection and try again.", "actions": ["Try again"] },
+  "error.timeout":        { "kind": "error",   "text": "This photo is taking too long. Try a smaller photo or reset the engine.", "actions": ["Reset engine"] },
+  "error.dbBlocked":      { "kind": "error",   "text": "Another tab of Line-Art Studio is using an older version of your library. Close it and this page will continue." },
+  "error.versionNewer":   { "kind": "error",   "text": "Your library was updated by a newer version of the app. Reload to continue.", "actions": ["Reload"] },
+  "error.storageFull":    { "kind": "error",   "text": "There's no space left for new pages. Delete old pages or originals to make room.", "actions": ["Manage storage"] },
+  "error.cameraDenied":   { "kind": "error",   "text": "Camera access is off. Allow it in your browser settings, or choose a photo instead.", "actions": ["Choose photo"] },
+  "error.unsupportedFile":{ "kind": "error",   "text": "This file type can't be opened here. Choose a JPEG or PNG photo.", "actions": ["Choose photo"] },
+  "storage.nearlyFull":   { "kind": "banner",  "text": "Your device is almost out of space for pages. Delete old pages to keep saving.", "actions": ["Manage storage"] },
+  "info.privateWindow":   { "kind": "banner",  "text": "Pages saved in a private window are deleted when you close it. Export them to keep a copy.", "actions": ["Export"] }
+}

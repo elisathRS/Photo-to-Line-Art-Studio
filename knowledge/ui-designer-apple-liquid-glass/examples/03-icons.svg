@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <!-- Worked example 3: an original icon set (no SF Symbols). 24×24 grid, 2 px stroke,
+       stroke="currentColor" so icons follow the text colour in light/dark mode.
+       Use: <svg class="icon" aria-hidden="true"><use href="03-icons.svg#icon-print"/></svg> next to a visible label,
+       or give the button an aria-label when the icon stands alone. Checked by 03-icons.test.py. -->
+  <symbol id="icon-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <title>Camera</title><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>
+  </symbol>
+  <symbol id="icon-photo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <title>Photo</title><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/>
+  </symbol>
+  <symbol id="icon-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <title>Adjust</title><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>
+  </symbol>
+  <symbol id="icon-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <title>Save</title><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>
+  </symbol>
+  <symbol id="icon-print" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <title>Print</title><path d="M7 8V4h10v4M7 17H4v-8h16v8h-3"/><rect x="7" y="14" width="10" height="6"/>
+  </symbol>
+  <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <title>Delete</title><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>
+  </symbol>
+</svg>

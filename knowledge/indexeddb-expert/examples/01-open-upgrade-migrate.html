@@ -1,0 +1,87 @@
+<!doctype html>
+<!--
+  Worked example 1: open a database, create the schema in onupgradeneeded, then migrate v1 → v2.
+  Shows: indexedDB.open(name, version); schema changes only inside onupgradeneeded;
+  numbered migrations applied for versions in (oldVersion, newVersion] and never edited; createObjectStore + createIndex
+  (incl. multiEntry); a data migration through the versionchange transaction; db.onversionchange → close().
+  Source docs: knowledge/indexeddb-expert/docs/01-open-and-versions.md, 03-object-stores-and-indexes.md
+-->
+<meta charset="utf-8">
+<title>open, onupgradeneeded, migrations</title>
+<script src="/_tools/example-kit.js"></script>
+<script>
+const DB = 'kb-example-migrate';
+
+// Migrations by version number. Old entries are never edited; a new version appends one.
+// They run only for versions in (oldVersion, newVersion], so opening v1 never runs v2's step.
+const MIGRATIONS = {
+  1: (db) => {
+    const pages = db.createObjectStore('pages', { keyPath: 'id' });
+    pages.createIndex('createdAt', 'createdAt');
+    db.createObjectStore('settings', { keyPath: 'key' });
+  },
+  2: (db, tx) => {
+    const pages = tx.objectStore('pages');
+    pages.createIndex('tags', 'tags', { multiEntry: true });   // one index entry per tag
+    // Data migration: give old records the new field (cursor on the versionchange transaction).
+    pages.openCursor().onsuccess = (e) => {
+      const cur = e.target.result;
+      if (!cur) return;
+      if (!Array.isArray(cur.value.tags)) cur.update({ ...cur.value, tags: [] });
+      cur.continue();
+    };
+  },
+};
+
+function openDb(version) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, version);
+    req.onupgradeneeded = (event) => {
+      for (let v = event.oldVersion + 1; v <= event.newVersion; v++) MIGRATIONS[v](req.result, req.transaction);
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close();            // let newer tabs upgrade
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('blocked by another open connection'));
+  });
+}
+const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = (e) => rej(e.target.error); tx.onabort = () => rej(tx.error); });
+const get = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+
+(async () => {
+  await new Promise(r => { const d = indexedDB.deleteDatabase(DB); d.onsuccess = d.onerror = r; });
+
+  // --- version 1 ---
+  let db = await openDb(1);
+  check('v1: version is 1', db.version === 1);
+  check('v1: stores pages + settings', [...db.objectStoreNames].join() === 'pages,settings');
+  let tx = db.transaction('pages', 'readwrite');
+  tx.objectStore('pages').put({ id: 'p1', title: 'Cat', createdAt: 1 });   // a v1 record has no tags
+  await done(tx);
+  db.close();
+
+  // --- version 2 (as if a newer deploy loaded) ---
+  db = await openDb(2);
+  check('v2: version is 2', db.version === 2);
+  tx = db.transaction('pages', 'readonly');
+  const store = tx.objectStore('pages');
+  check('v2: pages has indexes createdAt + tags', [...store.indexNames].sort().join() === 'createdAt,tags');
+  check('v2: tags index is multiEntry', store.index('tags').multiEntry === true);
+  const old = await get(store.get('p1'));
+  check('v2: old record was migrated (tags: [])', Array.isArray(old.tags) && old.tags.length === 0, JSON.stringify(old));
+  db.close();
+
+  // Opening with a LOWER version than on disk fails with VersionError (old cached JS vs new DB).
+  let err = null; try { await openDb(1); } catch (e) { err = e; }
+  check('opening an older version → VersionError', err && err.name === 'VersionError', err && err.name);
+
+  // Reopen without a version: connects at the current version, no upgrade.
+  db = await new Promise((res, rej) => { const r = indexedDB.open(DB); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  check('open(name) without version → current version 2', db.version === 2);
+  db.close();
+  finish();
+})().catch(finish);
+</script>

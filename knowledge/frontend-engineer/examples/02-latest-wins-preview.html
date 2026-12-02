@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+  Worked example 2: slider → debounced request → only the LATEST result reaches the screen.
+  The engine is faked so that an OLD job (detail 9) is slow and finishes AFTER a newer job (detail 2),
+  which is exactly what can happen with a real worker when photos or settings differ in cost.
+  Shows: an ES module; debounce (~250 ms in the app, 60 ms here to keep the test fast);
+  request ids; dropping stale replies; and how many engine jobs the debounce saved.
+  Contract with Forge: engine.process(settings) → Promise<{ settings }> (the real API returns a Blob).
+  Source docs: knowledge/frontend-engineer/docs/01-es-modules.md; skills worker-job-protocol, performance-profiling.
+-->
+<meta charset="utf-8">
+<title>Latest result wins</title>
+<script src="/_tools/example-kit.js"></script>
+<input id="detail" type="range" min="1" max="10" value="5" aria-label="Detail">
+<p id="shown"></p>
+<script type="module">
+  // --- fake engine: detail 9 takes 250 ms, everything else 20 ms ---
+  const started = [];
+  const engine = { process: (settings) => new Promise(r => { started.push(settings.detail); setTimeout(() => r({ settings }), settings.detail === 9 ? 250 : 20); }) };
+
+  // --- the pattern ---
+  function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+  let latestId = 0; const applied = [], dropped = [];
+  async function requestPreview(settings) {
+    const id = ++latestId;
+    const result = await engine.process(settings);
+    if (id !== latestId) { dropped.push(result.settings.detail); return; }   // a newer request exists
+    applied.push(result.settings.detail);
+    document.getElementById('shown').textContent = `Preview for detail ${result.settings.detail}`;
+  }
+  const slider = document.getElementById('detail');
+  slider.addEventListener('input', debounce(() => requestPreview({ detail: +slider.value }), 60));
+
+  // --- simulate a user: fast drag to 9, pause, fast drag back to 2 ---
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const drag = async (values) => { for (const v of values) { slider.value = v; slider.dispatchEvent(new Event('input')); await sleep(10); } };
+  try {
+    await drag([6, 7, 8, 9]);
+    await sleep(80);              // debounce fires → slow job for 9 starts
+    await drag([3, 2]);
+    await sleep(500);             // job for 2 finishes first (20 ms), job for 9 later (250 ms)
+
+    check('debounce: 6 input events → 2 engine jobs (9 and 2)', JSON.stringify(started) === '[9,2]', JSON.stringify(started));
+    check('the slow, stale job (9) was dropped when it finished late', JSON.stringify(dropped) === '[9]', JSON.stringify(dropped));
+    check('only the latest result was applied', JSON.stringify(applied) === '[2]', JSON.stringify(applied));
+    check('screen shows the final slider value', document.getElementById('shown').textContent === 'Preview for detail 2');
+    finish();
+  } catch (e) { finish(e); }
+</script>

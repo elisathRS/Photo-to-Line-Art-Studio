@@ -1,0 +1,91 @@
+<!doctype html>
+<!--
+  Worked example 2: save a coloring page atomically (page + thumbnail Blob + history in ONE transaction),
+  list newest-first through an index, and prove that an error rolls back every store.
+  Shows: preparing Blobs BEFORE opening the transaction (no non-IDB await inside it),
+  Blobs stored by structured clone, index cursor with 'prev', add() vs put(), abort = rollback,
+  and a transaction that died because of a non-IDB await (TransactionInactiveError on put,
+  InvalidStateError on objectStore()).
+  Source docs: knowledge/indexeddb-expert/docs/02-transactions.md, 04-blobs.md
+-->
+<meta charset="utf-8">
+<title>Atomic save with Blobs and an index</title>
+<script src="/_tools/example-kit.js"></script>
+<script>
+const DB = 'kb-example-atomic';
+// Reject with the failing request's error: tx.error is still null when 'error' fires (it is set at abort).
+const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = (e) => rej(e.target.error); tx.onabort = () => rej(tx.error); });
+const get = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      db.createObjectStore('pages', { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
+      db.createObjectStore('history', { autoIncrement: true }).createIndex('pageId', 'pageId');
+    };
+    req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+  });
+}
+
+async function makePngBlob(w, h, color) {           // async, non-IDB work: do it BEFORE the transaction
+  const c = new OffscreenCanvas(w, h); const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h);
+  return c.convertToBlob({ type: 'image/png' });
+}
+
+// The save: everything prepared first, then one readwrite transaction over both stores.
+async function savePage(db, page) {
+  const thumbBlob = await makePngBlob(64, 64, '#000');
+  const tx = db.transaction(['pages', 'history'], 'readwrite');
+  tx.objectStore('pages').add({ ...page, thumbBlob });          // add(): fails if the id already exists
+  tx.objectStore('history').add({ pageId: page.id, action: 'save', at: page.createdAt });
+  return done(tx);                                                // resolves on 'complete' only
+}
+
+(async () => {
+  await new Promise(r => { const d = indexedDB.deleteDatabase(DB); d.onsuccess = d.onerror = r; });
+  const db = await openDb();
+
+  await savePage(db, { id: 'a', title: 'Dog', createdAt: 100 });
+  await savePage(db, { id: 'b', title: 'Cat', createdAt: 300 });
+  await savePage(db, { id: 'c', title: 'Hill', createdAt: 200 });
+
+  // Read back a Blob: it comes out as a Blob, with its type and bytes intact.
+  let tx = db.transaction('pages', 'readonly');
+  const a = await get(tx.objectStore('pages').get('a'));
+  check('stored thumbnail comes back as a Blob', a.thumbBlob instanceof Blob, a.thumbBlob && a.thumbBlob.type);
+  const bmp = await createImageBitmap(a.thumbBlob);
+  check('Blob decodes to the 64×64 image', bmp.width === 64 && bmp.height === 64);
+
+  // Newest first via the createdAt index and a 'prev' cursor.
+  tx = db.transaction('pages', 'readonly');
+  const order = [];
+  await new Promise((res) => {
+    tx.objectStore('pages').index('createdAt').openCursor(null, 'prev').onsuccess = (e) => {
+      const cur = e.target.result; if (!cur) return res(); order.push(cur.value.id); cur.continue();
+    };
+  });
+  check('index cursor "prev" lists newest first', order.join() === 'b,c,a', order.join());
+
+  // Atomicity: a duplicate id makes add() fail → the whole transaction aborts → history row rolled back too.
+  let err = null; try { await savePage(db, { id: 'a', title: 'Duplicate', createdAt: 400 }); } catch (e) { err = e; }
+  check('duplicate add() aborts the transaction (ConstraintError)', err && err.name === 'ConstraintError', err && err.name);
+  tx = db.transaction(['pages', 'history'], 'readonly');
+  const pageCount = await get(tx.objectStore('pages').count());
+  const historyCount = await get(tx.objectStore('history').count());
+  check('no partial write: 3 pages and 3 history rows', pageCount === 3 && historyCount === 3, `${pageCount} pages, ${historyCount} history`);
+
+  // The classic bug: awaiting non-IDB work inside a transaction lets it auto-commit.
+  tx = db.transaction('pages', 'readwrite');
+  const pagesStore = tx.objectStore('pages');                     // store handle taken before the await
+  await new Promise(r => setTimeout(r, 0));                       // e.g. await fetch(), await blob.arrayBuffer()
+  let inactive = null; try { pagesStore.put({ id: 'z', createdAt: 1 }); } catch (e) { inactive = e; }
+  check('put() after a non-IDB await → TransactionInactiveError', inactive && inactive.name === 'TransactionInactiveError', inactive && inactive.name);
+  let finished = null; try { tx.objectStore('pages'); } catch (e) { finished = e; }
+  check('objectStore() on the finished transaction → InvalidStateError', finished && finished.name === 'InvalidStateError', finished && finished.name);
+
+  db.close();
+  finish();
+})().catch(finish);
+</script>

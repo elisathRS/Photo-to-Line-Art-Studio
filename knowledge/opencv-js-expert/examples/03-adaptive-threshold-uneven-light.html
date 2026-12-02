@@ -1,0 +1,74 @@
+<!doctype html>
+<!--
+  Worked example 3: adaptiveThreshold handles uneven lighting where one global threshold cannot.
+  Use case: the same reason the line-art pipeline uses adaptive thresholding for its "sketch" style.
+  A photo has a bright side and a dark side; one global value either erases lines on the bright
+  side or floods the dark side.
+  Shows: cv.threshold vs cv.adaptiveThreshold(MEAN_C, BINARY_INV), and the blockSize rule
+  (odd, > 1; an even value throws, and the error is converted with cv.exceptionFromPtr).
+  Source docs: knowledge/opencv-js-expert/docs/06-adaptive-threshold.md
+-->
+<meta charset="utf-8">
+<title>Adaptive threshold</title>
+<script src="/_tools/example-kit.js"></script>
+<script src="/vendor/opencv-4.13.0/opencv.js"></script>
+<canvas id="input" width="400" height="200"></canvas>
+<canvas id="output" width="400" height="200"></canvas>
+<script>
+// A left-to-right lighting gradient (40 → 230) with thin lines that are 35 levels darker than their surroundings.
+function drawUnevenlyLit(ctx) {
+  const img = ctx.createImageData(400, 200);
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 400; x++) {
+    const base = 40 + (190 * x) / 399;
+    const onLine = (y % 40 === 20 || y % 40 === 21) || (x % 80 === 40 || x % 80 === 41);
+    const v = Math.round(onLine ? base - 35 : base);
+    const i = (y * 400 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0); return img;
+}
+const isLine = (x, y) => (y % 40 === 20 || y % 40 === 21) || (x % 80 === 40 || x % 80 === 41);
+
+// Fraction of line pixels detected and of background pixels wrongly marked, for a binary (lines = 255) Mat.
+function score(mask) {
+  let hit = 0, lines = 0, fp = 0, bg = 0;
+  for (let y = 4; y < 196; y++) for (let x = 4; x < 396; x++) {
+    const v = mask.ucharPtr(y, x)[0] === 255;
+    if (isLine(x, y)) { lines++; if (v) hit++; } else { bg++; if (v) fp++; }
+  }
+  return { recall: hit / lines, falsePositive: fp / bg };
+}
+
+whenOpenCvReady().then(({ cv }) => {
+  const ctx = document.getElementById('input').getContext('2d', { willReadFrequently: true });
+  const img = drawUnevenlyLit(ctx);
+  const mats = []; const M = (m) => (mats.push(m), m);
+  try {
+    const src = M(cv.matFromImageData(img)); const gray = M(new cv.Mat());
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+
+    const global = M(new cv.Mat());
+    cv.threshold(gray, global, 120, 255, cv.THRESH_BINARY_INV);  // one value for the whole image
+    const g = score(global);
+
+    const adaptive = M(new cv.Mat());
+    cv.adaptiveThreshold(gray, adaptive, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 11, 10);
+    const a = score(adaptive);
+
+    check('global threshold fails: misses lines or floods background', g.recall < 0.9 || g.falsePositive > 0.1,
+          `recall ${(g.recall * 100).toFixed(1)}%, false positives ${(g.falsePositive * 100).toFixed(1)}%`);
+    check('adaptive threshold finds ≥ 95% of line pixels', a.recall >= 0.95, `${(a.recall * 100).toFixed(1)}%`);
+    check('adaptive threshold marks < 2% of background', a.falsePositive < 0.02, `${(a.falsePositive * 100).toFixed(2)}%`);
+
+    // blockSize must be odd and > 1. OpenCV throws a number (a pointer); convert it for a readable message.
+    let message = '';
+    try { cv.adaptiveThreshold(gray, M(new cv.Mat()), 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 10, 10); }
+    catch (err) { message = typeof err === 'number' ? cv.exceptionFromPtr(err).msg : String(err); }
+    check('even blockSize throws a readable OpenCV assertion', /blockSize/.test(message), message.trim().split('\n').pop());
+
+    const vis = M(new cv.Mat()); cv.bitwise_not(adaptive, vis); cv.imshow('output', vis); // black lines on white
+  } finally {
+    for (const m of mats) if (!m.isDeleted()) m.delete();
+  }
+  finish();
+}).catch(finish);
+</script>

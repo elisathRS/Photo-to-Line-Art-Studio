@@ -1,0 +1,52 @@
+<!doctype html>
+<!--
+  Worked example 3: the "blocked" upgrade, and the fix (onversionchange → close()).
+  Two connections in one page stand in for two browser tabs.
+  Case A: an old connection WITHOUT onversionchange → the new open(…, 2) fires `blocked`
+          and waits; the upgrade only runs after the old connection closes.
+  Case B: the old connection HAS onversionchange → close(); the upgrade goes through without blocking.
+  Source docs: knowledge/indexeddb-expert/docs/05-onblocked-and-versionchange.md
+-->
+<meta charset="utf-8">
+<title>Blocked upgrade</title>
+<script src="/_tools/example-kit.js"></script>
+<script>
+const open = (name, version, handlers = {}) => new Promise((resolve, reject) => {
+  const req = indexedDB.open(name, version);
+  req.onupgradeneeded = (e) => { handlers.upgrade && handlers.upgrade(e); const db = req.result; if (!db.objectStoreNames.contains('s' + version)) db.createObjectStore('s' + version); };
+  req.onblocked = (e) => handlers.blocked && handlers.blocked(e);
+  req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+});
+const wipe = (name) => new Promise(r => { const d = indexedDB.deleteDatabase(name); d.onsuccess = d.onerror = r; });
+
+(async () => {
+  // ---- Case A: old "tab" ignores versionchange ----
+  await wipe('kb-blocked-a');
+  const oldTab = await open('kb-blocked-a', 1);                      // no onversionchange handler
+  const events = [];
+  const upgrading = open('kb-blocked-a', 2, {
+    blocked: (e) => events.push(`blocked(old=${e.oldVersion}, new=${e.newVersion})`),
+    upgrade: () => events.push('upgradeneeded'),
+  });
+  await new Promise(r => setTimeout(r, 300));
+  check('A: new open fires "blocked" while the old connection is open', events[0] === 'blocked(old=1, new=2)', events.join(' → '));
+  check('A: upgrade has NOT run yet', !events.includes('upgradeneeded'));
+  oldTab.close();                                                     // user closes the old tab
+  const newDb = await upgrading;
+  check('A: after close(), upgrade runs and v2 opens', newDb.version === 2 && events.includes('upgradeneeded'), events.join(' → '));
+  newDb.close();
+
+  // ---- Case B: old "tab" closes itself on versionchange ----
+  await wipe('kb-blocked-b');
+  const politeTab = await open('kb-blocked-b', 1);
+  let sawVersionChange = null;
+  politeTab.onversionchange = (e) => { sawVersionChange = `${e.oldVersion}→${e.newVersion}`; politeTab.close(); /* + show "reload" banner */ };
+  const eventsB = [];
+  const dbB = await open('kb-blocked-b', 2, { blocked: () => eventsB.push('blocked'), upgrade: () => eventsB.push('upgradeneeded') });
+  check('B: old connection received versionchange 1→2', sawVersionChange === '1→2', sawVersionChange);
+  check('B: no "blocked" event; upgrade ran straight away', !eventsB.includes('blocked') && eventsB.includes('upgradeneeded'), eventsB.join(' → '));
+  check('B: v2 open', dbB.version === 2);
+  dbB.close();
+  finish();
+})().catch(finish);
+</script>

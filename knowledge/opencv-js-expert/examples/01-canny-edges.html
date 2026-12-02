@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Worked example 1: Canny edge map with correct Mat cleanup.
+  Shows: opencv.js readiness without `await cv`, RGBA→GRAY, GaussianBlur, Canny,
+  a try/finally registry that deletes every Mat, and a heap check proving no leak.
+  Source docs: knowledge/opencv-js-expert/docs/02-cv-mat-and-delete.md, 03-canny.md
+  Run: node knowledge/_tools/run-examples.mjs   (or serve knowledge/ and open this page)
+-->
+<meta charset="utf-8">
+<title>Canny edges</title>
+<script src="/_tools/example-kit.js"></script>
+<script src="/vendor/opencv-4.13.0/opencv.js"></script>
+<canvas id="input" width="320" height="240"></canvas>
+<canvas id="output" width="320" height="240"></canvas>
+<script>
+// Draw a test image: grey background, one dark filled rectangle and a light circle.
+function drawTestImage(ctx) {
+  ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, 320, 240);
+  ctx.fillStyle = '#202020'; ctx.fillRect(40, 40, 120, 100);
+  ctx.fillStyle = '#e0e0e0'; ctx.beginPath(); ctx.arc(230, 150, 50, 0, Math.PI * 2); ctx.fill();
+}
+
+// The pattern to copy: every Mat goes into `mats`, and `finally` deletes them all.
+function cannyEdges(cv, imageData, low = 50, high = 150) {
+  const mats = []; const M = (m) => (mats.push(m), m);
+  try {
+    const src = M(cv.matFromImageData(imageData));          // CV_8UC4 (browser images are RGBA)
+    const gray = M(new cv.Mat());
+    cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    const blurred = M(new cv.Mat());
+    cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT); // kernel size must be odd
+    const edges = M(new cv.Mat());
+    cv.Canny(blurred, edges, low, high, 3, false);           // white edges on black, CV_8UC1
+    return { width: edges.cols, height: edges.rows, edgePixels: cv.countNonZero(edges),
+             edgeAtRectTop: edges.ucharPtr(40, 100)[0] || edges.ucharPtr(39, 100)[0] || edges.ucharPtr(41, 100)[0],
+             insideRect: edges.ucharPtr(90, 100)[0] };
+  } finally {
+    for (const m of mats) if (!m.isDeleted()) m.delete();
+  }
+}
+
+whenOpenCvReady().then(({ cv }) => {
+  const ctx = document.getElementById('input').getContext('2d', { willReadFrequently: true });
+  drawTestImage(ctx);
+  const img = ctx.getImageData(0, 0, 320, 240);
+
+  const r = cannyEdges(cv, img);
+  check('output has the input size', r.width === 320 && r.height === 240, `${r.width}x${r.height}`);
+  check('edges were found', r.edgePixels > 500, `${r.edgePixels} edge pixels`);
+  check('rectangle top border is an edge (255)', r.edgeAtRectTop === 255);
+  check('flat area inside the rectangle has no edge (0)', r.insideRect === 0);
+
+  // Leak check: run 30 more times; the Wasm heap must not grow.
+  const before = cv.HEAPU8.length;
+  for (let i = 0; i < 30; i++) cannyEdges(cv, img);
+  check('Wasm heap did not grow over 30 runs', cv.HEAPU8.length === before, `${before} bytes`);
+
+  // Show the result (main thread only; imshow needs the DOM and must not be used in a worker).
+  const src = cv.matFromImageData(img), gray = new cv.Mat(), edges = new cv.Mat();
+  try { cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY); cv.Canny(gray, edges, 50, 150); cv.imshow('output', edges); }
+  finally { src.delete(); gray.delete(); edges.delete(); }
+  finish();
+}).catch(finish);
+</script>
