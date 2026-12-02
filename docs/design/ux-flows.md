@@ -85,7 +85,7 @@ Layout: preview fills the view; bottom glass panel holds controls; bottom toolba
 
 Controls, in tab order:
 1. "Start over" button (`adjust.discard`): returns to S1. If settings were changed and nothing is saved, an alert asks first (`adjust.discardConfirmTitle`, `adjust.discardConfirmText`, destructive "Start over", Cancel); otherwise it returns at once.
-2. Compare toggle (`adjust.compare`), a pressable toggle button with `aria-pressed`; also press and hold on the preview on touch (non-essential).
+2. Compare toggle (`adjust.compare`, "Original"), a toggle button with `aria-pressed`. The label never changes; the pressed state does (filled, not colour-only). On: the same frame shows the original photo, polite announcement `adjust.showingOriginal`. Off: `adjust.showingPage`. It switches itself off when the user moves a slider, picks a preset or style (so they see the effect of the change), and is disabled until the first result exists. Press and hold on the preview on touch is an optional extra, never the only way. Print and Save always use the coloring page, whatever the toggle shows.
 3. Preset group: Pet, Portrait, Landscape (radio group, one selected or none = Custom).
 4. Style group: Outline, Sketch, Both (radio group, selected shows a checkmark).
 5. Detail slider 1 to 10 (labels "Fewer lines" left, "More lines" right; shows `adjust.detailValue`).
@@ -93,7 +93,8 @@ Controls, in tab order:
 7. Save page (primary).
 
 Rules:
-- Presets set detail, thickness and style (values from `LineArt.PRESETS`, Iris). Selecting one updates the sliders at once. Moving a slider or style afterwards clears the preset (Custom).
+- Presets set detail, thickness and style (values from `LineArt.PRESETS`, Iris). Selecting one updates the sliders at once. **Selection is derived, not stored:** a chip shows as selected exactly while the current (detail, thickness, style) equals that preset's values. So it deselects on the first `input` event that makes any of the three differ (immediately, not after the 150 ms debounce), and it re-selects if the user lands back on the exact values. When nothing matches, no chip is selected and no "Custom" chip exists. Deselection is silent (no announcement; the user is on the slider). The chip's width must not change when its checkmark appears or goes (reserve the slot), so the row does not jump mid-drag.
+- Library has no filter or sort in v1: newest first, shown as the caption `library.sort`.
 - Default on entry: preset "Portrait" is not assumed; the app opens with the last used settings (from the `settings` store) or the Pet preset on first run, with thickness at least 2 (print tip).
 - Live preview: each change schedules a regeneration after 150 ms of no input (debounce); only the latest request matters; older results are dropped. While a regeneration runs the preview stays visible but dimmed with `work.updating`; the controls stay usable. A regeneration slower than 1 s shows the `work.inProgress` indicator with Cancel.
 - Hint `adjust.firstHint` shows once next to the Detail slider the first time S3 appears, then never again.
@@ -121,7 +122,7 @@ Cancel at the load stage never cancels the download (nothing to cancel for the u
 
 1. User taps **Save page**. A small sheet opens (one sheet) with a text field "Name" (`save.nameLabel`) prefilled with the file name without extension, or "Untitled page" (`save.namePlaceholder`), and buttons Save (primary) and Cancel. Enter in the field submits. Name max 80 characters; empty becomes "Untitled page" with no error (v1: `page.renameError` is used only on Rename).
 2. Pressed state at once; the Save button shows `save.inProgress`. One transaction writes page, thumbnail and (optionally) the original (Ledger).
-3. Success: sheet closes, toast `save.success` with **Open** for 4 s; the view returns to S1 and the new card is first (newest first). After the first-ever save the app calls `navigator.storage.persist()`; if (and only if) it resolves true, show `save.firstPersist` once.
+3. Success: sheet closes, toast `save.success` with **Open** for 6 s (toasts with an action last 6 s, others 4 s); the view returns to S1 and the new card is first (newest first). After the first-ever save the app calls `navigator.storage.persist()`; if (and only if) it resolves true, show `save.firstPersist` once.
 4. Failures: `error.storageFull` inline in the sheet (button Manage storage, which opens S6 Storage); `error.saveFailed` (button Try again); `error.dbBlocked` / `error.dbOpenFailed` banners as in §6. The user's preview and settings are kept on any failure.
 5. Quota check: if `estimate()` is over 80 % after a save, the banner `storage.nearlyFull` appears on S1.
 
@@ -132,7 +133,7 @@ Cancel at the load stage never cancels the download (nothing to cancel for the u
 - Open: S4 shows the page large with toolbar: Back, Print (primary), Download PNG, Rename, Delete, and "Adjust" (re-opens S3 with the saved settings if the original was kept; hidden if not).
 - Rename: small sheet with a field (`page.renameTitle`); empty name → `page.renameError`; Enter saves; Esc cancels.
 - Download PNG: starts a download named `<title>.png` (illegal file characters replaced); toast `page.downloadStarted`.
-- Delete: card disappears with a short animation, toast `delete.undo` with Undo for 6 s, announced politely. Undo restores the card in its place and announces `delete.undone`. After the toast expires the deletion is final (Ledger decides whether the record is deleted immediately and restored from memory, or deleted when the toast expires; both are acceptable, but closing the tab during the 6 s must not leave a half-deleted state).
+- Delete: card disappears with a short animation, toast `delete.undo` with Undo for 6 s, announced politely. Undo restores the card in its place and announces `delete.undone`. **Decision (Wave 2): deletion is deferred.** The card is hidden at once, but the record is only deleted when the 6 s toast expires or is dismissed. Undo just un-hides it, so nothing has to be rewritten. If the tab is closed or reloaded inside the window, the page is still there next time (forgiving; never half-deleted). A second delete while a toast is showing commits the first one immediately and shows a new toast. Print, Download and opening a hidden page are impossible during the window because it is hidden.
 - Empty after deleting the last page: the empty state returns.
 - Sorting: newest first only in v1 (`library.sort` caption, not a control).
 
@@ -143,6 +144,7 @@ Print is a toolbar button, disabled (`aria-disabled`, dimmed, with `print.disabl
 1. Tap Print opens the print sheet (S5): paper size A4 or Letter (radio, default from locale: Letter if the browser language region is US, CA or MX; else A4), orientation Automatic (default), Portrait, Landscape. Automatic picks from the image aspect ratio (wider than tall is landscape).
 2. If the page's thickness is 1, show `print.thinWarning` inline in the sheet (not blocking).
 3. Tap Print (`print.go`): Loom sets the `@page` size and orientation, then calls `window.print()`. The system dialog opens. Only the page prints: the app chrome, sheets, toasts and banners are `display:none` in `@media print`.
+3b. Print always prints the coloring page, never the original photo, even if the Compare toggle is on; no dimming, dark theme or shadow reaches the paper. The footer (`print.footer`) stays on in v1 (orchestrator decision).
 4. Print layout (✅ skill `print-layout`; real-printer line weight ❓ unverified): margins 12 mm, the image scaled to fit inside the margins and centered, pure black lines on white, no gray fill; title and "made with Line-Art Studio" in a small footer line (`print.footer`), 9 pt, black. The page is not stretched: aspect ratio is kept.
 5. After printing or cancelling the dialog, focus returns to the Print button.
 
@@ -151,7 +153,7 @@ Print is a toolbar button, disabled (`aria-disabled`, dimmed, with `print.disabl
 Opened by the header "Help" button as a single sheet with Done. Contents, top to bottom:
 
 1. Links: How it works, Resources (`help.howLink`, `help.resourcesLink`).
-2. Storage row: usage text (`storage.usage`) and, if used more than 80 %, `storage.nearlyFull`. Button Manage storage opens the Storage list (S6b) with the original photos total, Delete original photos (confirm alert) and Export library (when Ledger provides it).
+2. Storage row: usage text (`storage.usage`) and, if used more than 80 %, `storage.nearlyFull`. Button Manage storage opens the Storage list (S6b) with the original photos total and Delete original photos (confirm alert). v1 has no library export: nothing in Help, Storage or the Reset alert may offer or promise one. Confirmations inside a modal sheet (`help.engineReset`, `storage.originalsDeleted`) are an inline status line in the sheet, not a toast, because a modal makes the page behind it inert.
 3. Trouble? section: Reset engine (toast `help.engineReset`) and Reload library.
 4. Reset app data section: `help.resetExplain` and the destructive-styled button `help.reset`.
 
@@ -173,14 +175,14 @@ For every screen, all rows must exist and be reachable (Vera tests each).
 | First run | no tutorial; hint only (`adjust.firstHint`) | permission asked on tap | `adjust.firstHint` | n/a | n/a | n/a |
 | Loading (engine) | chip | n/a | chip, waiting | Print works (no engine needed) | n/a | n/a (static) |
 | Loading (library) | skeleton + `library.loading` | n/a | n/a | skeleton | n/a | n/a |
-| Busy | n/a | `camera.starting` | `work.inProgress` + Cancel | `save.inProgress` on actions | `reset.working`, `export.working` | n/a |
+| Busy | n/a | `camera.starting` | `work.inProgress` + Cancel | `save.inProgress` on actions | `reset.working` | n/a |
 | Done | `save.success` toast | `camera.captured` | `work.done` | `page.downloadStarted` | `reset.done` | n/a |
 | Error | engine/storage/db banners (copy §8) | camera errors | `error.timeout`, `error.engineFailed`, `error.unsupportedFile` | `error.downloadFailed` | `error.storageFull`, `reset.blocked` | n/a |
 | Offline | `offline.banner` | works (local) | works if engine loaded; else `error.engineLoadOffline` | works | works | static pages already cached by the browser only; otherwise the browser's own offline page (no service worker in v1) |
 | Storage nearly full | `storage.nearlyFull` banner | n/a | banner above toolbar | n/a | Storage row highlights | n/a |
 | Storage full | n/a | n/a | `error.storageFull` in Save sheet | n/a | Manage storage | n/a |
 | DB blocked | `error.dbBlocked` banner, then `error.dbUpgradeStuck` after 10 s | n/a | Save disabled with banner | read-only | Reset shows `reset.blocked` | n/a |
-| Private window | `info.privateWindow` banner with Export | n/a | n/a | n/a | n/a | n/a |
+| Private window | `info.privateWindow` banner with Dismiss (no export in v1) | n/a | n/a | n/a | n/a | n/a |
 
 Offline behavior: listen to the `online` and `offline` events; `offline.banner` is non-blocking and announces politely; `offline.back` is announced and the banner closes. Nothing is blocked while offline except loading the engine for the first time.
 
@@ -199,7 +201,7 @@ Banner stacking: at most one banner at a time, in this priority: DB errors, engi
 | G | `VersionError` | banner | `error.versionNewer` | Reload |
 | G/I | open fails or `onclose` | banner | `error.dbOpenFailed` / `error.dbClosed` | Reload |
 | H | `QuotaExceededError` | inline in Save sheet | `error.storageFull` | Manage storage |
-| I | Private window suspected | banner | `info.privateWindow` | Export |
+| I | Private window suspected | banner | `info.privateWindow` | Dismiss |
 | K | save transaction fails | inline | `error.saveFailed` | Try again |
 | decode | unsupported file | inline | `error.unsupportedFile` / `error.photoTooBig` | Choose photo |
 | camera | NotAllowed / NotFound / NotReadable | inline in S2 | `error.cameraDenied` / `error.cameraNone` / `error.cameraInUse` | Choose photo / Try again |
@@ -270,9 +272,10 @@ The slider changes do **not** announce results every 150 ms; the preview update 
 - **Loom** needs: the copy keys in `docs/design/copy.md`; screens, tab orders and states above; nav in §2; the how-it-works and resources page text in copy §11 and §12 (public/how-it-works.html, public/resources.html).
 - **Sable** needs: components to style: header with status chip, banner (info, warning, error), toast, sheet, alert dialog, capsule button (primary, secondary, destructive), radio chips with a checkmark, sliders with end labels, library card, drop overlay, skeleton, camera shutter; the Print view uses plain black and white only.
 - **Vera** tests: each row of §5; link check of the resources page (several ❓ URLs); one real printer test of thickness 1 vs 2 on A4 and Letter (❓ unverified).
-- **Ledger** (via Atlas): whether export-before-reset is available; whether delete is immediate or deferred during the Undo window; originals optional.
+- **Ledger** (via Atlas): resolved in Wave 2: v1 has no library export (no export-before-reset); single delete is deferred until the 6 s Undo toast expires (Loom implements; Ledger only needs a plain delete call). Originals optional.
+- **Also needed from Sable** (used by these flows, not in the list above): text field (Save name, Rename, with inline error), popover menu (card More actions), progress bar (determinate and indeterminate, static under reduced motion), inline error block (preview, camera, sheet), small callout for hint and tip, inline status line inside sheets, full-window drop overlay.
 
 ## 10. Copy gaps and open points
 
-- Export wording depends on Ledger's export; fallback is in copy §9.
+- Export: not in v1 (see copy §9); the reserved `export.*` keys stay unused.
 - The set of resource URLs marked ❓ in copy §12 is unverified.

@@ -26,6 +26,7 @@ Kinds: toast = auto-dismiss, `aria-live="polite"`; banner = non-blocking, stays 
 | `nav.backToApp` | Back to Line-Art Studio |
 | `nav.backToPage` | Back |
 | `nav.more` | More |
+| `nav.dismiss` | Dismiss |
 
 ## 2. Library and first run
 
@@ -69,8 +70,9 @@ Card menu items: `page.open` Open, `page.rename` Rename, `page.download` Downloa
 | `adjust.preview` | Preview |
 | `adjust.previewAlt` | Preview of your coloring page |
 | `adjust.originalAlt` | Your original photo |
-| `adjust.compare` | Show original photo |
-| `adjust.compareOff` | Show coloring page |
+| `adjust.compare` | Original (the toggle's visible and accessible name; it never changes, `aria-pressed` carries the state) |
+| `adjust.showingOriginal` | Showing your original photo (live announcement on toggle on) |
+| `adjust.showingPage` | Showing your coloring page (live announcement on toggle off) |
 | `adjust.detail` | Detail |
 | `adjust.detailLow` | Fewer lines |
 | `adjust.detailHigh` | More lines |
@@ -96,7 +98,7 @@ Card menu items: `page.open` Open, `page.rename` Rename, `page.download` Downloa
 | `adjust.discardConfirmText` | Your changes to this page will be lost. |
 | `adjust.discardConfirmYes` | Start over (destructive button; the other button is Cancel) |
 
-Preset buttons set the sliders and style; moving a slider afterwards switches the preset to "Custom" (no preset chip selected). The selected style and preset show a checkmark as well as a tint.
+Preset buttons set the sliders and style. A preset chip is selected only while Detail, Thickness and Style all equal that preset's values (derived, see ux-flows §3.4); otherwise no chip is selected. There is no "Custom" chip: `adjust.presetCustom` is only the group's spoken value when nothing is selected ("Preset: Custom") and is never shown as a button. The selected style and preset show a checkmark as well as a tint.
 
 ## 5. Working, progress, done
 
@@ -113,7 +115,7 @@ Preset buttons set the sliders and style; moving a slider afterwards switches th
 | `save.inProgress` | status | Saving… | none |
 | `save.nameLabel` | field label | Name | none |
 | `save.namePlaceholder` | field hint | Untitled page | none |
-| `save.success` | toast | Saved to your library | Open |
+| `save.success` | toast (6 s, it has an action) | Saved to your library | Open |
 | `save.firstPersist` | toast (first save only, if browser grants it) | Your library is now kept safe on this device. | none |
 
 Notes: "Getting the drawing engine ready" is shown as a small status chip; the picker and library stay usable. Under 1 s the "Drawing your page…" indicator is not shown. `engine.loadingSlow` replaces `engine.loading` after 8 s with a determinate bar if the browser reports download size, otherwise indeterminate.
@@ -177,7 +179,7 @@ Each error has one primary button. "Details" is a disclosure under the message f
 | `error.dbOpenFailed` | G/I | banner | Your library couldn't open. Reload the page. | Reload |
 | `error.dbClosed` | I | banner | Your library closed unexpectedly. Reload to reconnect. | Reload |
 | `error.downloadFailed` | n/a | inline | The file couldn't be downloaded. Try again. | Try again |
-| `error.importFailed` | n/a | inline | That backup file can't be read. Choose a backup made by Line-Art Studio. | Choose file |
+| `error.importFailed` | n/a | inline | (reserved, NOT used in v1: there is no import) That backup file can't be read. Choose a backup made by Line-Art Studio. | Choose file |
 
 `error.cameraDenied` and `error.cameraNone` appear inside the camera screen with the upload fallback right below; the camera screen never dead-ends.
 
@@ -197,12 +199,16 @@ Each error has one primary button. "Details" is a disclosure under the message f
 | `storage.originalsDeleted` | toast | Original photos deleted | Undo is not offered |
 | `storage.originalsConfirmTitle` | alert title | Delete original photos? | none |
 | `storage.originalsConfirmText` | alert text | Your coloring pages stay. Only the photos they came from are removed. | Delete original photos, Cancel |
-| `info.privateWindow` | banner | Pages saved in a private window are deleted when you close it. Export them to keep a copy. | Export |
+| `info.privateWindow` | banner (dismissible for the session) | Pages saved in a private window are deleted when you close it. Download any page you want to keep. | Dismiss (`nav.dismiss`, icon button, accessible name "Dismiss") |
 | `info.safari7day` | help text only (Help page, not a banner) | Some browsers delete a site's saved data after a week without use. Download pages you want to keep. | none |
 | `offline.banner` | banner | You're offline. Your library still works. | none |
 | `offline.back` | live announcement | Back online | none |
 
-Export wording: `export.button` Export library, `export.working` Preparing your download…, `export.done` Download ready. Export is built by Ledger via Atlas; if it ships late, `info.privateWindow` falls back to "Download PNG on each page" and the button label becomes "Open library".
+Export: **v1 has no library export** (orchestrator decision, Wave 2). `info.privateWindow` therefore tells people to download pages one by one, and no dialog, banner or help text may promise an export. Reserved for later, not shown in v1: `export.button` Export library, `export.working` Preparing your download…, `export.done` Download ready.
+
+Feedback inside a modal sheet or dialog (Help, Storage, Rename, Print) is an inline status line inside that sheet, not a toast: a modal makes the rest of the page inert, so a toast outside it could be hidden from, and unreachable by, keyboard and screen-reader users. That applies to `help.engineReset` and `storage.originalsDeleted`.
+
+Toast timing: 4 s, or 6 s when the toast has an action (Open, Undo). Hover or keyboard focus pauses the timer. A toast never carries the only copy of important information.
 
 ## 10. Help and Reset app data
 
@@ -269,7 +275,7 @@ Drawing the lines is heavy work. A Web Worker is a helper that does it in the ba
 Saved pages live in IndexedDB, a small database built into your browser. It keeps your library after you close the tab or restart your computer. It is stored only on this device and in this browser, so another browser or computer won't see it.
 
 **h2: Keep a copy of pages you love**
-Browsers can clear saved data if you clear your history, use a private window, or run low on space. Download a page as a PNG, or export your library, to keep a copy.
+Browsers can clear saved data if you clear your history, use a private window, or run low on space. Download a page as a PNG to keep a copy.
 
 **h2: Printing**
 Choose Print, pick A4 or Letter, and only the coloring page prints. Lines at thickness 2 or more are easier for crayons.
