@@ -123,6 +123,13 @@
   --panel-width: 340px;              /* controls panel in the two-pane layout */
   --card-min: 160px;                 /* library grid: repeat(auto-fill, minmax(var(--card-min), 1fr)) */
   /* Breakpoint (media queries cannot read variables): two panes at >= 900px. */
+  --icon-size-s: 20px;               /* toasts, banners, chip leading icons */
+  --icon-size-xs: 16px;              /* check inside chips */
+  --shutter-size: 72px;              /* camera shutter */
+  --dialog-width: 420px;             /* alert, Save, Rename, Print */
+  --dialog-width-wide: 520px;        /* Help / Storage */
+  --toast-max: 480px;
+  --dock-height: 0px;                /* Loom sets this to the height of a docked bottom panel so toasts sit above it */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

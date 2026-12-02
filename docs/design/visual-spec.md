@@ -254,6 +254,8 @@ Path data (each inside `viewBox="0 0 24 24"`; `rx` etc. as written):
 | `icon-info` | Info (offline, storage) | `<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/>` |
 | `icon-settings` | Settings | `<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>` |
 | `icon-chevron-left` | Back / compare handle | `<path d="M15 5l-7 7 7 7"/>` |
+| `icon-plus` | New page (icon-only header button) | `<path d="M12 5v14M5 12h14"/>` |
+| `icon-external` | External link marker | `<path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/>` |
 | `icon-spinner` | Working (rotate 1 s linear) | `<path d="M12 3a9 9 0 1 0 9 9"/>` (three-quarter ring; the only animated icon) |
 | `icon-help` | How it works | `<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01"/>` |
 | `icon-book` | Resources | `<path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h9"/>` |
@@ -262,7 +264,7 @@ The existing knowledge sprite already passes `03-icons.test.py` for its 6 icons 
 
 Sizes: 24 in toolbars and buttons, 20 in toasts and chips' leading icon, 16 for the check inside chips, 64 (stroke scaled to 1.5 via `stroke-width`) in empty states.
 
-**App icon** (favicon SVG, PNG 192/512, maskable 512, apple-touch-icon 180). Concept, all flat vector, no photo, no text, no Apple hardware ✅ HIG App icons: a white rounded "page" (portrait rectangle, `rx` 12 % of width, centred, 62 % of the canvas height) on a solid `#0a5bd3` square; on the page, one continuous black 6 %-of-width line that draws a simple loop-the-loop scribble ending in a crayon tip (a diagonal capsule in `#ffb84d`) at the lower right. Maskable: keep all artwork inside the central 80 % circle and let the blue fill bleed edge to edge. `theme-color` meta: `#f2f2f7` light, `#0f0f12` dark. Loom/Atlas may route final drawing back to me for an SVG source; I have not drawn it yet ❓.
+**App icon** (favicon SVG, PNG 192/512, maskable 512, apple-touch-icon 180). Concept, all flat vector, no photo, no text, no Apple hardware ✅ HIG App icons: a white rounded "page" (portrait rectangle, `rx` 12 % of width, centred, 62 % of the canvas height) on a solid `#0a5bd3` square; on the page, one continuous black 6 %-of-width line that draws a simple loop-the-loop scribble ending in a crayon tip (a diagonal capsule in `#ffb84d`) at the lower right. Maskable: keep all artwork inside the central 80 % circle and let the blue fill bleed edge to edge. `theme-color` meta: `#f2f2f7` light, `#0f0f12` dark. **Drawn:** `public/icons/app-icon.svg` (512x512, original, flat, no text). Full-bleed blue square so it doubles as the maskable source; all artwork sits inside the central 80 % circle (radius 204 px, farthest point about 199 px ❓ hand-computed). Exports for Loom: `icon-192.png`, `icon-512.png` rendered with 22 % rounded corners (`rx=112` clip) as purpose "any"; `icon-maskable-512.png` rendered from the square as is; `apple-touch-icon.png` 180 from the square (iOS rounds it itself; no transparency). Favicon: `<link rel="icon" href="/icons/app-icon.svg" type="image/svg+xml">` plus a 32 px PNG `favicon-32.png` and a 48 px `favicon.ico` fallback; at 16 and 32 px the crayon and thin details vanish, so for those sizes render only the white page and a 36 px-stroke scribble (drop the crayon); I can draw that simplified source on request. Nothing here has been rendered ❓.
 
 ## 10. Screen notes (what Wren's screens look like)
 
@@ -273,6 +275,54 @@ Sizes: 24 in toolbars and buttons, 20 in toasts and chips' leading icon, 16 for 
 - **Controls panel / sheet:** order Detail, Line thickness, Style, Presets, then primary Save page. Group spacing `--space-5`, row spacing `--space-3`, 1 px `--color-separator` between groups.
 - **Library:** title-2 page title, filter/sort as a segmented control if Wren adds it, card grid (5.7).
 - **Static pages:** single reading column on `--color-surface`, h1 title-1, h2 title-3, body 17/1.45, links `--color-accent-text` underlined.
+
+## 10b. Wave 2 additions (review of `ux-flows.md` and `copy.md`, 2026-12-02)
+
+These **supersede** conflicting lines in sections 3, 5 and 10 above (the older text stays for history; where they differ, this section wins). All ❓ unrendered.
+
+**Reconciled with Wren's flows**
+- Header = wordmark, status chip, "New page" (hidden when library empty), "Help". No Studio/Library/How it works/Resources tabs (those are footer links on S1 and Help-sheet links). Below 480 px "New page" (icon-plus) and "Help" (icon-help) are icon-only with `aria-label`; the status chip then drops to its own row under the header.
+- Controls order (visual and tab) is Wren's: Preset, Style, Detail, Thickness, tip, Save. Replaces the order in section 10.
+- Favorite is out of v1 (Wren's card menu has none): no bookmark badge on cards.
+- Toast timers follow Wren: Undo 6 s, Saved 6 s (not 4: it carries the Open action), hover or focus pauses. Queue toasts, one at a time.
+- Style segmented control shows selection by raised pill plus semibold, **no check icon** (a check does not fit 72 px segments). Preset chips keep the check.
+
+**Glass budget fixes** (S3 on a phone would otherwise be header + panel + compare + working capsule + toast + banner = 6 blurred surfaces)
+- Only three surfaces blur: header, the docked controls panel / Help bottom sheet, and a toast.
+- In-flow banners, the compare toggle, the working capsule (`work.inProgress` + Cancel, `work.updating`), menus and dialogs use **solid** `--glass-fallback-fill` with `--glass-fallback-stroke` and `--shadow-2` (class `.float-solid`). They sit on white paper or the solid page, where blur adds nothing.
+- Dialogs/alerts are solid `--color-surface` on `--scrim`, never glass: an alert opened over the Help sheet would otherwise be glass on glass.
+- Save, Rename, Print are **centred dialogs at all widths** (one field or two radio groups), not bottom sheets, so they never stack on the docked S3 panel. Only Help/Storage is a bottom sheet below 900 px. Storage (S6b) replaces the Help sheet content in place with a Back button (a pushed view, not a second sheet).
+
+**S3 layout**
+- Below 900 px: the controls panel is docked, not modal, with two detents. Collapsed (default): Detail, Thickness, Save page (about 220 px). Expanded: adds Preset and Style under a disclosure "More options" (needs copy `adjust.moreOptions`). Full content is about 520 px ❓ estimate, over the 70 vh cap on a 667 px phone, so one detent is not enough. Save sits in a sticky footer of the panel; there is no separate bottom toolbar (that would stack two glass bars).
+- At 900 px and above: two panes, preview left, panel right (`--panel-width`), all controls expanded, Save as the last row. Start over sits top-left of the header (replaces wordmark role, still a link-sized plain button, no chevron: a chevron promises "back", this discards).
+- Compare toggle: `.float-solid` capsule bottom-left, 12 px inset from the paper edge. Press-and-hold on the preview needs `touch-action: manipulation; -webkit-touch-callout: none; user-select: none` so it doesn't open the image menu.
+- `adjust.firstHint` is an inline caption under the Detail label (`--text-caption`, secondary), removed on the slider's `change` event, not `input`. `adjust.printTip` is an inline message (info) directly under Thickness; it is the last row above the footer, so its appearing never moves the slider under the user's finger.
+- Slider visible value: label `Detail` left, value `6` plus muted ` / 10` right; full `aria-valuetext` unchanged. End labels (`Fewer lines`, `More lines`) are 13 px captions under the track ends.
+
+**New components**
+| Component | Recipe |
+|---|---|
+| Status chip (engine) | `.float-solid` capsule, height 36, `--icon-size-s` spinner + `--text-small` text, ellipsis allowed on one line; slow state swaps text and shows the progress bar below it |
+| Progress bar | native `<progress>`; track `--slider-track-height`, `--radius-capsule`, `--color-control-track`, value `--color-accent`; indeterminate = static 40 % segment under reduced motion, sliding otherwise (the only looping motion, tiny, unblurred) |
+| Inline message (error, warning, info) | row on `--color-danger-soft` / `--color-warning-soft` / `--color-accent-soft`; icon 20 in the status colour; **text always `--color-text`** (not the tint colour); one action button (secondary); optional "Details" `<details>` below in `--text-caption` mono for technical text |
+| Banner | in flow under the header, `.float-solid` look but full width, `--radius-m`, 3 px leading edge in status colour; text wraps (up to 4 lines at 320 px for `error.dbBlocked`, about 110 chars); action button sits below the text under 480 px, trailing above it. Info banners (offline, private window) get a 44x44 close button (needs copy `nav.dismiss` "Dismiss"); error banners do not |
+| Text field | height 44, `--radius-m`, `--color-surface-sunken` fill, `1px solid var(--color-control-edge)`, `--text-body`; label above (`--text-small` medium); focus ring as 5.1; error: border `--color-danger`, icon + inline message under it (never colour alone) |
+| Menu (card More, S4 More) | popover, `.float-solid`, `--radius-m`, items 44 high, `--text-body`, destructive item last in `--color-danger-text` with `icon-trash`; opens bottom-aligned sheet-like list under 480 px |
+| Skeleton | static `--color-surface-sunken` blocks in card shape, no shimmer (motion only after a user action); `aria-hidden`, with `library.loading` as the live text |
+| Drop overlay | full-window `--scrim` plus a 2 px dashed `--color-accent` inset frame (`--space-4` from the edges) and a centred solid `--color-surface` card holding `library.dropHint` in `--text-title-3`. Text never sits on the scrim directly (peeve). No motion |
+| Empty state | 64 px original line icon, heading (title-1 clamp to title-2 on phones), sentence, then buttons; centred column max 36 ch; buttons stack full width under 480, inline above. Drop caption `input.dropZone` hidden when `(hover: none)` |
+| Camera | S2 header row (Close camera, plain, above the frame, not over the video). Frame in `--radius-m`. Thick-glass bar docked at the bottom of the frame holds the 72 px shutter (`--shutter-size`); after capture it holds Retake and Use this photo. "Choose photo instead" is a secondary button under the frame, hidden while an error with its own Choose photo is shown (no duplicate) |
+| S4 page view | Below 900: header with Back and a More menu (Rename, Adjust, Delete); a docked capsule bar at the bottom with Print (primary) and Download. At 900 and above: image left, right panel with title, date and the full action list (Print primary, Download, Rename, Adjust, Delete as quiet danger). Seven icon buttons in one toolbar do not fit at 320 px |
+| External link | `--color-accent-text`, underlined, followed by `icon-external` (16, `aria-hidden`); the hidden text " (opens another site)" stays for screen readers |
+
+**Static pages (S7, S8)**
+- Shared header (wordmark links to `/`). First in content: visible "Back to Line-Art Studio" with `icon-chevron-left`, then a single card column on `--color-surface`, `--reading-max`, padding `--space-6` (`--space-4` under 480).
+- How it works: h1 title-1, intro in `--text-body` at `--leading-relaxed`, h2 title-3 with `--space-7` above, `--space-3` below. Bracketed technical names stay inside the heading text. No images needed in v1 (an original three-step line illustration may follow). Step headings are plain h2.
+- Resources: about 45 links in 9 groups. Each group is a `<ul>` with no bullets; item = link (`--text-body`, medium) and the description under it (`--text-small`, secondary), `--space-3` between items, 44 px minimum link height by padding. Long link text wraps; URLs are not shown. At 900 px and above add a sticky left "On this page" list of the 9 h2 anchors (200 px wide); below 900 a `<details>` "On this page" at the top (needs copy `nav.onThisPage`). Footer links as one row, wrapping.
+- Both pages read the same tokens, so dark, reduced-transparency, forced-colors and print all work. In dark mode the page is the solid surface (no glass but the header).
+
+**Dark mode paper (accepted by Atlas):** `--paper-filter: brightness(0.94)` applies to every on-screen paper element (preview, card thumbnails, S4 image) and never to exported or printed pixels. Not a proposal any more.
 
 ## 11. Hand-off checklist for Loom
 

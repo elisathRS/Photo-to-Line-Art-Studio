@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t">
+  <title id="t">Line-Art Studio</title>
+  <!-- Original artwork. Full-bleed blue square (maskable source); content stays inside the central 80% circle. -->
+  <rect width="512" height="512" fill="#0a5bd3"/>
+  <!-- the coloring page -->
+  <rect x="136" y="97" width="240" height="318" rx="29" fill="#ffffff"/>
+  <!-- one continuous black line: a loop-the-loop scribble -->
+  <path d="M176 336 C190 262 226 232 250 262 C272 290 236 322 216 296 C196 268 238 196 282 214 C318 228 322 284 306 326"
+        fill="none" stroke="#0b0b0f" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- crayon: wooden cone, tip on the end of the line, amber body -->
+  <polygon points="306,326 315.2,356.4 336.4,335.2" fill="#f1d3a6" stroke="#c77700" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="315.2,356.4 336.4,335.2 387.3,386.1 366.1,407.3" fill="#ffb84d" stroke="#c77700" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="306" cy="326" r="5" fill="#0b0b0f"/>
+</svg>
