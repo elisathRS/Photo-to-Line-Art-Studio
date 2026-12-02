@@ -1,6 +1,6 @@
 # 2. WebAssembly, `cv.Mat` memory, and Web Workers
 
-> Sources: webassembly.org (home page and `features.json`); MDN *WebAssembly*, *WebAssembly concepts*, `WebAssembly.instantiateStreaming()`, `WebAssembly.Memory`, *Using Web Workers*, `Worker.terminate()`, `OffscreenCanvas`, `Window.crossOriginIsolated`, `SharedArrayBuffer`; OpenCV.js *Introduction*, *Using OpenCV.js*, *Basic Operations*, *Build OpenCV.js*. Items marked *(build)* were measured on the `opencv.js` 4.12 build.
+> Sources: webassembly.org (home page and `features.json`); MDN *WebAssembly*, *WebAssembly concepts*, `WebAssembly.instantiateStreaming()`, `WebAssembly.Memory`, *Using Web Workers*, `Worker.terminate()`, `OffscreenCanvas`, `Window.crossOriginIsolated`, `SharedArrayBuffer`; OpenCV.js *Introduction*, *Using OpenCV.js*, *Basic Operations*, *Build OpenCV.js*. Items marked *(build)* were read from the official `https://docs.opencv.org/4.13.0/opencv.js`. Items marked **TESTED** were executed in headless Chromium 158; see [validation/README.md](validation/README.md).
 
 ## 2.1 What WebAssembly is and why it makes OpenCV.js fast
 
@@ -27,12 +27,12 @@ webassembly.org feature table (`features.json`):
 | Bulk memory (phase 5) | 75 | 79 | 15 |
 
 - The OpenCV docs (*Build OpenCV.js*) still describe `--simd` and `--threads` as optional builds. They note that threads "only works in browser" and that the default thread count is the number of logical cores. The prebuilt docs file is the plain Wasm build.
-- *(build)* The 4.12 prebuilt `opencv.js` contains **no `SharedArrayBuffer` use** and allocates a normal (non-shared) `WebAssembly.Memory`. It is **single-threaded**.
+- *(build)* The 4.13.0 prebuilt `opencv.js` contains **no `SharedArrayBuffer` use** (0 occurrences in the file) and allocates a normal (non-shared) `WebAssembly.Memory`. It is **single-threaded**.
 - Threaded Wasm needs `SharedArrayBuffer`, which requires a **cross-origin isolated** page (`Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp`; see MDN `crossOriginIsolated`). **This app does not need these headers** with the default build. Keep it that way unless a threaded build is adopted, because COEP also breaks loading cross-origin images that lack CORS/CORP.
 
 ### Loading Wasm and MIME types
 - MDN `WebAssembly.instantiateStreaming()`: "If the response has an incorrect MIME type (instead of `application/wasm`), the promise rejects with a `TypeError`." This matters only if you deploy a **separate `.wasm` file** (`--disable_single_file` builds). Emscripten glue falls back to `ArrayBuffer` instantiation in some builds, but don't rely on it (see [topic 4](04-netlify-deployment.md)).
-- *(build)* The prebuilt `opencv.js` embeds the Wasm binary as a `data:application/octet-stream;base64,…` string inside the JS file (10,872,779 bytes total). There is no separate `.wasm` request, so no Wasm MIME issue arises.
+- *(build)* The prebuilt `opencv.js` embeds the Wasm binary as a `data:application/octet-stream;base64,…` string inside the JS file (10,964,323 bytes total for 4.13.0). There is no separate `.wasm` request, so no Wasm MIME issue arises.
 
 ## 2.2 Why every `cv.Mat` must be deleted
 
@@ -46,7 +46,7 @@ Why:
 1. A `cv.Mat` JS object is a **small handle**. The pixel buffer is allocated by C++ (`malloc`/`new`) inside the Wasm **linear memory**, which is one big `ArrayBuffer`.
 2. The JS garbage collector can see the handle but not the C++ allocation. Collecting the handle **does not free** the pixels. Only `mat.delete()` runs the C++ destructor.
 3. MDN `WebAssembly.Memory`: it is "a resizable `ArrayBuffer`… that holds raw bytes"; `grow()` adds 64 KiB pages and "**detaches the previous `buffer`**". Any `mat.data` `Uint8Array` view you kept becomes invalid after the heap grows. Copy data out (`new Uint8ClampedArray(mat.data)`) before doing more OpenCV work.
-4. *(build)* The 4.12 build creates `new WebAssembly.Memory({ initial: INITIAL_TOTAL_MEMORY/64KiB, maximum: 1073741824/64KiB })`. The heap starts small (16 MiB minimum), grows on demand, and **cannot exceed 1 GiB**. Past that, allocation fails and OpenCV throws. The module is often left in a broken state until the worker is restarted.
+4. *(build)* The 4.13.0 build creates `new WebAssembly.Memory({ initial: INITIAL_TOTAL_MEMORY/64KiB, maximum: 1073741824/64KiB })`. The heap grows on demand and **cannot exceed 1 GiB**. **TESTED:** `cv.HEAPU8.length` was **128 MiB** right after start-up in Chromium. *Unverified:* what happens at the 1 GiB limit. The expected behaviour is that allocation fails and OpenCV throws, and that the module may be unusable until the worker is restarted. Restarting the worker is the safe recovery either way.
 
 Memory budget for this app (8-bit images):
 
@@ -55,13 +55,13 @@ Memory budget for this app (8-bit images):
 | 12 MP phone photo (4000×3000) | 48 MB | 36 MB | 12 MB |
 | Downscaled to 2000×1500 | 12 MB | 9 MB | 3 MB |
 
-The pipeline in topic 1 holds about 8–10 Mats at once. That is **~250 MB at full 12 MP**, versus **~60 MB at 2000 px**. If you leak just the RGBA + RGB Mats on every slider change, a 12 MP photo exhausts the 1 GiB heap in about 12 regenerations. Hence:
+The pipeline in topic 1 holds about 10–12 Mats at once (estimate; some are single-channel). That is a few hundred MB at full 12 MP, versus well under 100 MB at 2000 px. **TESTED:** 40 consecutive jobs on a 4000×3000 input downscaled to 2000×1500 kept the heap at a flat 128 MiB, so it never needed to grow. If you leak just the RGBA + RGB Mats on every slider change, a 12 MP photo exhausts the 1 GiB heap in about 12 regenerations. Hence:
 
 - **Downscale first** (default long edge 2000 px; offer 3000 px "print quality").
 - **Track and delete in `finally`** (the `M()` registry pattern in topic 1). Delete kernels (`getStructuringElement`, `cv.Mat.ones`) too.
 - Don't create Mats in a loop without deleting them. Reuse `dst` Mats across slider changes, or simply allocate and free per run.
 - `cv.Size`, `cv.Point` and `cv.Scalar` are plain JS value objects and need no delete. `Mat`, `MatVector` and other C++ class instances do.
-- Optionally, in debug builds, log the heap size (`cv.HEAP8.length` where exposed) after each run to catch leaks. It should stay flat after warm-up.
+- In debug builds, log the heap size after each run to catch leaks: `cv.HEAPU8.length` (exported by 4.13.0, **TESTED**). It should stay flat after warm-up, as it did in the test.
 
 ## 2.3 Run the heavy work in a Web Worker
 
@@ -81,7 +81,7 @@ A `bilateralFilter` with d=9 on a multi-megapixel image can take **hundreds of m
 ```
 Main thread (UI)                                    Worker (cv-worker.js, classic)
 ────────────────                                    ──────────────────────────────
-<input type=file> / getUserMedia frame              importScripts('/vendor/opencv-4.12.0/opencv.js')
+<input type=file> / getUserMedia frame              importScripts('/vendor/opencv-4.13.0/opencv.js')
   │ createImageBitmap(blob, {resizeWidth…})          wait for runtime → postMessage({type:'ready'})
   │ postMessage({type:'process', id, bitmap,
   │              settings}, [bitmap])  ──transfer──▶ OffscreenCanvas(w,h).getContext('2d')
@@ -99,7 +99,7 @@ Worker skeleton:
 
 ```js
 // cv-worker.js (classic worker: new Worker('/cv-worker.js'))
-importScripts('/vendor/opencv-4.12.0/opencv.js', '/js/line-art.js'); // line-art.js defines lineArt(cv, imageData, s)
+importScripts('/vendor/opencv-4.13.0/opencv.js', '/js/line-art.js'); // line-art.js defines lineArt(cv, imageData, s)
 
 let cvReady = new Promise((res) => {
   if (self.cv && self.cv.Mat) res();
@@ -133,6 +133,8 @@ self.onmessage = async ({ data: msg }) => {
 };
 ```
 
+**TESTED:** this worker code was run as written (extracted from this file by the test harness) with `/js/line-art.js` from topic 1. OpenCV C++ exceptions arrive as numbers in this build. `cv.exceptionFromPtr` exists in 4.13.0 and turned them into readable messages, for example `OpenCV(4.13.0) …thresh.cpp:1909: error: (-215:Assertion failed) blockSize % 2 == 1 && blockSize > 1 in function 'adaptiveThreshold'`. After that error the same worker processed the next job normally.
+
 Main-thread client with timeout, cancellation and restart:
 
 ```js
@@ -157,7 +159,11 @@ class CvEngine {
     const bitmap = await createImageBitmap(file);   // decodes off the main thread
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.restart(); reject(new Error('Processing timed out')); }, timeoutMs);
+      const timer = setTimeout(() => {
+        this.pending.delete(id);                     // take this job out first, so restart() doesn't reject it as 'cancelled'
+        reject(new Error('Processing timed out'));
+        this.restart();
+      }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       this.worker.postMessage({ type: 'process', id, bitmap, settings }, [bitmap]);   // transfer, no copy
     });
@@ -169,6 +175,8 @@ class CvEngine {
   }
 }
 ```
+
+**TESTED:** ready after about 0.5 s. 75 jobs completed across 5 photos, 3 presets, two sweeps and a 12 MP input. Error rejection works, as does the timeout → `terminate()` → respawn path: the next job succeeded about 0.5 s later. **Bug found and fixed by the test:** in the first version the timeout called `restart()` first, and that rejected the timed-out job with `'cancelled'` instead of `'Processing timed out'`. The code above is the fixed version and was re-tested.
 
 Design rules:
 - **One long-lived worker.** Loading and compiling ~11 MB of JS/Wasm is the expensive part, so don't spawn a worker per image.

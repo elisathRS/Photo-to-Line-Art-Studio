@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>main thread</title>
+<img id="img" src="/images/baboon.jpg"><canvas id="out"></canvas>
+<script>
+// Loader copied from the doc (section 1.5 / official utils.js logic)
+window.result = { started: performance.now() };
+function onReady() {
+  window.result.readyMs = performance.now() - window.result.started;
+  const img = document.getElementById('img');
+  const go = () => {
+    const src = cv.imread(img);
+    const r = { imreadType: src.type() === cv.CV_8UC4, cols: src.cols, rows: src.rows, channels: src.channels() };
+    const gray = new cv.Mat(); cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    cv.imshow('out', gray);
+    const c = document.getElementById('out'); r.imshowCanvas = [c.width, c.height];
+    src.delete(); gray.delete();
+    Object.assign(window.result, r, { done: true });
+  };
+  img.complete ? go() : img.onload = go;
+}
+const script = document.createElement('script');
+script.async = true;
+script.addEventListener('load', async () => {
+  window.result.scriptLoadMs = performance.now() - window.result.started;
+  window.result.atLoad = { hasBuildInfo: !!cv.getBuildInformation, isPromise: cv instanceof Promise };
+  if (cv.getBuildInformation) onReady();
+  else if (cv instanceof Promise) { cv = await cv; onReady(); }
+  else cv['onRuntimeInitialized'] = () => onReady();
+});
+script.addEventListener('error', () => { window.result.error = 'load failed'; });
+script.src = '/vendor/opencv-4.13.0/opencv.js';
+document.head.appendChild(script);
+</script>

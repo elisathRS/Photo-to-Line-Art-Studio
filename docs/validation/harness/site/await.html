@@ -1,0 +1,4 @@
+<!doctype html><script src="/vendor/opencv-4.13.0/opencv.js"></script><script>
+window.state = 'waiting';
+cv.onRuntimeInitialized = async () => { window.state = 'ready'; setTimeout(() => { if (window.state === 'ready') window.state = 'await-hung-or-pending'; }, 3000); const r = await cv; window.state = 'await-resolved:' + (typeof r.Mat); };
+</script>
