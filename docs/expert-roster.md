@@ -11,16 +11,31 @@ The team below is sized for that architecture: **10 agents**. The 7 you asked fo
 
 | # | Agent ID | Persona | Required? | One-line job |
 |---|---|---|---|---|
-| 1 | `orchestrator` | — | **Required** | Runs the team: turns the goal into a plan and tasks, routes each task to the right expert, manages hand-offs and decisions, and decides when a feature is done (all checks green). |
-| 2 | `meta-agent` | — | Requested | Builds and improves the team itself: writes and versions every agent's definition and prompt, keeps them consistent with `docs/`, reviews agent output quality, and proposes roster changes. |
-| 3 | `opencv-js-expert` | — | **Required** | Owns the image pipeline (`line-art.js`): bilateral smoothing, Canny / adaptive threshold, speck removal, line thickness, presets. Keeps it correct, leak-free and good-looking on real photos. |
-| 4 | `wasm-expert` | — | **Required** | Owns the engine runtime: loading and pinning `opencv.js`, readiness, the Web Worker and `CvEngine` client, Wasm heap and memory budget, cancellation and restart, and performance. |
-| 5 | `indexeddb-expert` | — | **Required** | Owns local persistence (`db.js`): schema and versioned migrations, transactions, Blob storage for pages, originals and thumbnails, settings and history, quotas, persistence, export and import. |
+| 1 | `orchestrator` | **Atlas** | **Required** | Runs the team: turns the goal into a plan and tasks, routes each task to the right expert, manages hand-offs and decisions, and decides when a feature is done (all checks green). |
+| 2 | `meta-agent` | **Quill** | Requested | Builds and improves the team itself: writes and versions every agent's definition and prompt, keeps them consistent with `docs/`, reviews agent output quality, and proposes roster changes. |
+| 3 | `opencv-js-expert` | **Iris** | **Required** | Owns the image pipeline (`line-art.js`): bilateral smoothing, Canny / adaptive threshold, speck removal, line thickness, presets. Keeps it correct, leak-free and good-looking on real photos. |
+| 4 | `wasm-expert` | **Forge** | **Required** | Owns the engine runtime: loading and pinning `opencv.js`, readiness, the Web Worker and `CvEngine` client, Wasm heap and memory budget, cancellation and restart, and performance. |
+| 5 | `indexeddb-expert` | **Ledger** | **Required** | Owns local persistence (`db.js`): schema and versioned migrations, transactions, Blob storage for pages, originals and thumbnails, settings and history, quotas, persistence, export and import. |
 | 6 | `ui-designer-apple-liquid-glass` | **Sable** | Requested | Designs the visual layer in an Apple "Liquid Glass" style: translucent layered materials, typography, color, iconography, motion and the design-token system, in light and dark modes. |
 | 7 | `ux-designer-apple-hig` | **Wren** | Requested | Designs the experience to Apple Human Interface Guidelines principles: flows (upload/capture → adjust → save → library → print), information architecture, controls, feedback and error states, and accessibility. |
-| 8 | `frontend-engineer` | — | Needed | Builds the app shell in HTML/CSS/JS: file upload and webcam capture, slider UI with live preview, library grid, print and export. Wires the UI to the engine and the DB and implements Sable's and Wren's designs. |
-| 9 | `qa-test-engineer` | — | Needed | Proves it works: extends the Playwright harness in `docs/validation/` to cover the pipeline, worker, IndexedDB and UI flows, runs cross-browser and real-photo tests, and runs accessibility and performance checks. Nothing ships without a green run. |
-| 10 | `netlify-release-engineer` | — | Needed | Ships it: static `public/` layout, `netlify.toml` / `_headers` (caching, CSP with `'unsafe-eval'`), Deploy Previews, the post-deploy checks from topic 4 §4.6, and rollback. |
+| 8 | `frontend-engineer` | **Loom** | Needed | Builds the app shell in HTML/CSS/JS: file upload and webcam capture, slider UI with live preview, library grid, print and export. Wires the UI to the engine and the DB and implements Sable's and Wren's designs. |
+| 9 | `qa-test-engineer` | **Vera** | Needed | Proves it works: extends the Playwright harness in `docs/validation/` to cover the pipeline, worker, IndexedDB and UI flows, runs cross-browser and real-photo tests, and runs accessibility and performance checks. Nothing ships without a green run. |
+| 10 | `netlify-release-engineer` | **Harbor** | Needed | Ships it: static `public/` layout, `netlify.toml` / `_headers` (caching, CSP with `'unsafe-eval'`), Deploy Previews, the post-deploy checks from topic 4 §4.6, and rollback. |
+
+### Who's who
+
+| Persona | Agent ID | Why the name |
+|---|---|---|
+| **Atlas** | `orchestrator` | Carries the whole project on its shoulders. |
+| **Quill** | `meta-agent` | Writes the other agents: definitions, prompts, personas. |
+| **Iris** | `opencv-js-expert` | The eye: computer vision. |
+| **Forge** | `wasm-expert` | Where the fast, compiled engine is made and run. |
+| **Ledger** | `indexeddb-expert` | Keeps the record of every page, setting and change. |
+| **Sable** | `ui-designer-apple-liquid-glass` | Visual design: glass, color, depth. |
+| **Wren** | `ux-designer-apple-hig` | Small, attentive and quick: the user's journey. |
+| **Loom** | `frontend-engineer` | Weaves every expert's work into one app. |
+| **Vera** | `qa-test-engineer` | From *verus*, "true": proves that claims hold. |
+| **Harbor** | `netlify-release-engineer` | Where the finished app ships from. |
 
 ### Roles deliberately left out (and who covers the need instead)
 
@@ -38,11 +53,11 @@ The team below is sized for that architecture: **10 agents**. The 7 you asked fo
 
 ★ = **primary owner** (accountable, has the final say) · ✓ = **shares the skill** (must be competent and uses it in their own work).
 
-Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-expert · **Wasm** = wasm-expert · **IDB** = indexeddb-expert · **Sable** = ui-designer-apple-liquid-glass · **Wren** = ux-designer-apple-hig · **FE** = frontend-engineer · **QA** = qa-test-engineer · **Rel** = netlify-release-engineer.
+Columns (persona = agent): **Atlas** = orchestrator · **Quill** = meta-agent · **Iris** = opencv-js-expert · **Forge** = wasm-expert · **Ledger** = indexeddb-expert · **Sable** = ui-designer-apple-liquid-glass · **Wren** = ux-designer-apple-hig · **Loom** = frontend-engineer · **Vera** = qa-test-engineer · **Harbor** = netlify-release-engineer.
 
 ### A. Computer vision (OpenCV.js)
 
-| Skill | Orch | Meta | CV | Wasm | IDB | Sable | Wren | FE | QA | Rel |
+| Skill | Atlas | Quill | Iris | Forge | Ledger | Sable | Wren | Loom | Vera | Harbor |
 |---|---|---|---|---|---|---|---|---|---|---|
 | OpenCV.js API: `cvtColor`, `bilateralFilter`, `GaussianBlur`/`medianBlur`, `Canny`, `adaptiveThreshold`, `bitwise_*`, `erode`/`dilate`, `connectedComponentsWithStats` | | | ★ | ✓ | | | | | ✓ | |
 | Line-art tuning: parameter ↔ slider mapping, presets, visual quality judgement | | | ★ | | | ✓ | ✓ | | ✓ | |
@@ -52,7 +67,7 @@ Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-
 
 ### B. WebAssembly runtime and concurrency
 
-| Skill | Orch | Meta | CV | Wasm | IDB | Sable | Wren | FE | QA | Rel |
+| Skill | Atlas | Quill | Iris | Forge | Ledger | Sable | Wren | Loom | Vera | Harbor |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Loading `opencv.js`, readiness (`onRuntimeInitialized`; never bare `await cv`) | | | ✓ | ★ | | | | ✓ | ✓ | |
 | Web Workers: classic worker, `importScripts`, `postMessage`, transferables (`ImageBitmap`) | | | ✓ | ★ | ✓ | | | ✓ | ✓ | |
@@ -63,7 +78,7 @@ Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-
 
 ### C. Persistence (IndexedDB and storage)
 
-| Skill | Orch | Meta | CV | Wasm | IDB | Sable | Wren | FE | QA | Rel |
+| Skill | Atlas | Quill | Iris | Forge | Ledger | Sable | Wren | Loom | Vera | Harbor |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Schema design, object stores, indexes, versioned migrations (`onupgradeneeded`) | | | | | ★ | | | | ✓ | |
 | Transactions: atomic multi-store writes, no non-IDB `await` inside, abort/error handling | | | | | ★ | | | ✓ | ✓ | |
@@ -74,7 +89,7 @@ Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-
 
 ### D. Design (Apple style)
 
-| Skill | Orch | Meta | CV | Wasm | IDB | Sable | Wren | FE | QA | Rel |
+| Skill | Atlas | Quill | Iris | Forge | Ledger | Sable | Wren | Loom | Vera | Harbor |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Liquid Glass visual language: translucent layered materials, depth, highlights, motion | | | | | | ★ | ✓ | ✓ | | |
 | Visual system: typography (system font stack), color, light/dark mode, design tokens (CSS custom properties) | | | | | | ★ | ✓ | ✓ | | |
@@ -87,7 +102,7 @@ Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-
 
 ### E. Web platform engineering
 
-| Skill | Orch | Meta | CV | Wasm | IDB | Sable | Wren | FE | QA | Rel |
+| Skill | Atlas | Quill | Iris | Forge | Ledger | Sable | Wren | Loom | Vera | Harbor |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Vanilla HTML/CSS/JS (ES modules for app code), responsive layout | | | | ✓ | ✓ | ✓ | | ★ | ✓ | |
 | CSS `backdrop-filter` glass effects with graceful fallback and performance budget | | | | | | ✓ | | ★ | ✓ | |
@@ -97,7 +112,7 @@ Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-
 
 ### F. Quality and testing
 
-| Skill | Orch | Meta | CV | Wasm | IDB | Sable | Wren | FE | QA | Rel |
+| Skill | Atlas | Quill | Iris | Forge | Ledger | Sable | Wren | Loom | Vera | Harbor |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Playwright browser tests; extending `docs/validation/harness` (docs-extracted code) | | | ✓ | ✓ | ✓ | | | ✓ | ★ | ✓ |
 | Image-output checks: binary output, ink coverage, monotonic sliders, contact sheets | | | ✓ | | | | | | ★ | |
@@ -108,7 +123,7 @@ Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-
 
 ### G. Deployment (Netlify static hosting)
 
-| Skill | Orch | Meta | CV | Wasm | IDB | Sable | Wren | FE | QA | Rel |
+| Skill | Atlas | Quill | Iris | Forge | Ledger | Sable | Wren | Loom | Vera | Harbor |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `netlify.toml` / `_headers`, publish directory, Git-based deploys and Deploy Previews | | | | | | | | | ✓ | ★ |
 | Caching strategy: versioned `/vendor/opencv-X/` immutable; HTML/JS `max-age=0` | | | | ✓ | | | | ✓ | | ★ |
@@ -118,12 +133,12 @@ Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-
 
 ### H. Team operation
 
-| Skill | Orch | Meta | CV | Wasm | IDB | Sable | Wren | FE | QA | Rel |
+| Skill | Atlas | Quill | Iris | Forge | Ledger | Sable | Wren | Loom | Vera | Harbor |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Planning, task decomposition, routing, dependency tracking | ★ | ✓ | | | | | | | | |
 | Decision records and keeping `docs/` as the single source of truth | ★ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Evidence discipline: mark facts as docs / measured / tested / unverified (as in `docs/README.md`) | ✓ | ★ | ✓ | ✓ | ✓ | | | ✓ | ✓ | ✓ |
-| Agent definition and prompt engineering, persona consistency (Sable, Wren) | ✓ | ★ | | | | | | | | |
+| Agent definition and prompt engineering, persona consistency (all ten personas) | ✓ | ★ | | | | | | | | |
 | Evaluating agent output and running agent retrospectives | ✓ | ★ | | | | | | | ✓ | |
 | Git workflow: branches, PRs, reviews, commit hygiene | ★ | | ✓ | ✓ | ✓ | | | ✓ | ✓ | ✓ |
 
@@ -131,16 +146,16 @@ Columns: **Orch** = orchestrator · **Meta** = meta-agent · **CV** = opencv-js-
 
 | Agent | ★ Primary | ✓ Shared | Main hand-offs |
 |---|---|---|---|
-| `orchestrator` | 3 | 7 | everyone |
-| `meta-agent` | 3 | 2 | orchestrator, all agent definitions |
-| `opencv-js-expert` | 5 | 15 | wasm-expert (worker contract), qa (image checks), Sable/Wren (presets) |
-| `wasm-expert` | 6 | 18 | opencv-js-expert, frontend (engine API), release (build variant, CSP) |
-| `indexeddb-expert` | 6 | 11 | frontend (library UI), Wren (storage UX), qa |
-| `ui-designer-apple-liquid-glass` (Sable) | 3 | 9 | Wren, frontend (tokens and components) |
-| `ux-designer-apple-hig` (Wren) | 5 | 9 | Sable, frontend, qa (a11y) |
-| `frontend-engineer` | 5 | 27 | almost everyone. This is the integration point. |
-| `qa-test-engineer` | 6 | 27 | everyone; owns the merge gate |
-| `netlify-release-engineer` | 5 | 10 | wasm-expert, qa, orchestrator |
+| **Atlas** (`orchestrator`) | 3 | 7 | everyone |
+| **Quill** (`meta-agent`) | 3 | 2 | Atlas, all agent definitions |
+| **Iris** (`opencv-js-expert`) | 5 | 15 | Forge (worker contract), Vera (image checks), Sable/Wren (presets) |
+| **Forge** (`wasm-expert`) | 6 | 18 | Iris, Loom (engine API), Harbor (build variant, CSP) |
+| **Ledger** (`indexeddb-expert`) | 6 | 11 | Loom (library UI), Wren (storage UX), Vera |
+| **Sable** (`ui-designer-apple-liquid-glass`) | 3 | 9 | Wren, Loom (tokens and components) |
+| **Wren** (`ux-designer-apple-hig`) | 5 | 9 | Sable, Loom, Vera (a11y) |
+| **Loom** (`frontend-engineer`) | 5 | 27 | almost everyone. This is the integration point. |
+| **Vera** (`qa-test-engineer`) | 6 | 27 | everyone; owns the merge gate |
+| **Harbor** (`netlify-release-engineer`) | 5 | 10 | Forge, Vera, Atlas |
 
 The counts are computed from the matrices above: 47 skills, each with exactly one primary owner.
 
@@ -148,20 +163,20 @@ The counts are computed from the matrices above: 47 skills, each with exactly on
 
 | Doc | Owner | Reviewers |
 |---|---|---|
-| [01 OpenCV.js functions & loading](01-opencv-js-functions-and-loading.md) | `opencv-js-expert` | `wasm-expert`, `qa-test-engineer` |
-| [02 WebAssembly, memory & workers](02-webassembly-memory-and-workers.md) | `wasm-expert` | `opencv-js-expert`, `frontend-engineer` |
-| [03 IndexedDB storage](03-indexeddb-storage.md) | `indexeddb-expert` | `frontend-engineer`, `qa-test-engineer` |
-| [04 Netlify deployment](04-netlify-deployment.md) | `netlify-release-engineer` | `wasm-expert` |
-| [05 Troubleshooting & DevTools](05-troubleshooting-hangs-devtools.md) | `qa-test-engineer` | `ux-designer-apple-hig` (user-facing wording), `indexeddb-expert`, `wasm-expert` |
-| [validation/](validation/README.md) | `qa-test-engineer` | `opencv-js-expert`, `wasm-expert` |
-| this roster | `orchestrator` | `meta-agent` |
+| [01 OpenCV.js functions & loading](01-opencv-js-functions-and-loading.md) | **Iris** | **Forge**, **Vera** |
+| [02 WebAssembly, memory & workers](02-webassembly-memory-and-workers.md) | **Forge** | **Iris**, **Loom** |
+| [03 IndexedDB storage](03-indexeddb-storage.md) | **Ledger** | **Loom**, **Vera** |
+| [04 Netlify deployment](04-netlify-deployment.md) | **Harbor** | **Forge** |
+| [05 Troubleshooting & DevTools](05-troubleshooting-hangs-devtools.md) | **Vera** | **Wren** (user-facing wording), **Ledger**, **Forge** |
+| [validation/](validation/README.md) | **Vera** | **Iris**, **Forge** |
+| this roster | **Atlas** | **Quill** |
 
 ## 5. Open items the team inherits on day one
 
 From the validation and verification passes:
-1. Tune the presets on real pet, portrait and landscape photos. The pet preset was too sparse on the test photo. (`opencv-js-expert`, Sable, Wren, `qa-test-engineer`)
-2. Test closed outlines for coloring (a `MORPH_CLOSE` step is untested). (`opencv-js-expert`)
-3. Execute the IndexedDB code; it has been reviewed but not run. (`indexeddb-expert`, `qa-test-engineer`)
-4. Run tests in Firefox, Safari/WebKit and iOS, and with real 12 MP+ photos and the webcam. (`qa-test-engineer`)
-5. On the first Netlify deploy, settle the ❓ items: 11 MB file upload, `.wasm` MIME, compression, ETags. (`netlify-release-engineer`)
-6. Liquid Glass on the web: check contrast and `backdrop-filter` performance on low-end devices, with a `prefers-reduced-transparency` fallback. (Sable, `frontend-engineer`, `qa-test-engineer`)
+1. Tune the presets on real pet, portrait and landscape photos. The pet preset was too sparse on the test photo. (**Iris**, **Sable**, **Wren**, **Vera**)
+2. Test closed outlines for coloring (a `MORPH_CLOSE` step is untested). (**Iris**)
+3. Execute the IndexedDB code; it has been reviewed but not run. (**Ledger**, **Vera**)
+4. Run tests in Firefox, Safari/WebKit and iOS, and with real 12 MP+ photos and the webcam. (**Vera**)
+5. On the first Netlify deploy, settle the ❓ items: 11 MB file upload, `.wasm` MIME, compression, ETags. (**Harbor**)
+6. Liquid Glass on the web: check contrast and `backdrop-filter` performance on low-end devices, with a `prefers-reduced-transparency` fallback. (**Sable**, **Loom**, **Vera**)
