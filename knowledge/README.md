@@ -40,7 +40,7 @@ node knowledge/_tools/run-examples.mjs
   - Add an agent id as a filter to run one folder only, e.g. `node knowledge/_tools/run-examples.mjs wasm-expert`.
 
 ## Contents and results
-Last full run: 2026-12-02, Chromium 158, Node 22. **24/24 runnable examples pass, 196/196 checks** 🧪.
+Last full run: 2026-12-02, Chromium 158, Node 22. **24/24 runnable examples pass, 201/201 checks** 🧪.
 
 | Agent | Docs notes (sources) | Examples (runnable: checks passed) |
 |---|---|---|
@@ -53,7 +53,7 @@ Last full run: 2026-12-02, Chromium 158, Node 22. **24/24 runnable examples pass
 | `qa-test-engineer` (Vera) | 5 notes from Playwright, axe-core and Chrome DevTools, plus our harness | IndexedDB persists across reload 5/5 · ink coverage 8/8 · axe scan bad vs good 6/6 |
 | `netlify-release-engineer` (Harbor) | 5 notes from docs.netlify.com and MDN: netlify.toml, custom headers, caching, security headers, Deploy Previews, shadowing and rollback | netlify.toml rules 12/12 · post-deploy verification + CSP in Chromium 4/4 |
 | `orchestrator` (Atlas) | 4 notes from the Claude Code docs: subagents and context, parallel, chain and background, the Agent() allowlist and nesting, CLAUDE.md memory | feature plan checked against CLAUDE.md ownership 7/7 · hand-off routing (document) · decision record (document) |
-| `meta-agent` (Quill) | 4 notes from the Claude Code docs: subagent file format, skills format, preloading and the 32 limit, retrospectives | sample agent · sample skill · validator for the real `.claude/` team 14/14 |
+| `meta-agent` (Quill) | 4 notes from the Claude Code docs: subagent file format, skills format, preloading and the 32 limit, retrospectives | sample agent · sample skill · validator for the real `.claude/` team, models and personalities 19/19 |
 
 ## What isn't proven here
 - **A real Netlify deploy.** Harbor's example emulates Netlify's header rules on a local server and checks the CSP in Chromium. Production behaviour must be checked with `netlify-release-engineer/examples/02-verify-deploy.sh` on a Deploy Preview.

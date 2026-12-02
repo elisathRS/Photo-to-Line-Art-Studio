@@ -21,5 +21,6 @@
 ## Our conventions (stricter than the docs)
 - `name` = filename stem = the agent id in `docs/expert-roster.md`.
 - Least-privilege `tools`. The designers get no `Bash`. Only the orchestrator gets `Agent(...)`.
-- Every body has a `## Before you answer` section pointing at `knowledge/<name>/`, and ends with the HANDOFF format.
+- `model:` is `opus`, `sonnet` or `haiku`, chosen per agent and justified in `docs/agent-brains.md` (never `inherit`). A `model` parameter on the Agent call overrides it (docs, "Choose a model"), so Atlas doesn't pass one.
+- Every body has a `## Personality` section (first name and traits) and a `## Before you answer` section pointing at `knowledge/<name>/`, and ends with the HANDOFF format.
 - 🧪 All of this is enforced by `../examples/03-validate-team.test.py`.

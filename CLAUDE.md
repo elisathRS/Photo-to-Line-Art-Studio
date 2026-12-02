@@ -83,6 +83,6 @@ In a normal session, ask for it by name ("Use the orchestrator to …" or `@agen
 
 ## Notes on the agent setup
 
-- Agents use `model: inherit`. Change it per agent in its frontmatter if needed.
+- **Models and personalities.** Each agent sets its own `model:`: `opus` for Atlas, Iris and Forge, `haiku` for Harbor, `sonnet` for the rest. Each has a **Personality** section. Both are listed in [`docs/agent-brains.md`](docs/agent-brains.md). Atlas never passes a `model` parameter when starting an expert, because that would override the agent's own choice.
 - **Preload limit.** `skills:` preloads at most 32 skills per agent. Vera has 33 in the roster, so `offline-service-worker` (optional, later) isn't preloaded for Vera. Any agent can still use it with the Skill tool.
 - **Changing the team.** Ask Quill (`meta-agent`) to make the change, keeping `docs/expert-roster.md` and the `skills:` lists in sync. Then run `python3 knowledge/meta-agent/examples/03-validate-team.test.py`.

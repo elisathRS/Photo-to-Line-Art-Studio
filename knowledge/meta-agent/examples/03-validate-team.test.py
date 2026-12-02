@@ -86,12 +86,40 @@ check("every skill is preloaded by at least one agent", used == set(skills) or (
 lines = len((REPO / "CLAUDE.md").read_text().splitlines())
 check("CLAUDE.md under 200 lines", lines < 200, f"{lines} lines")
 
+# ---- brains: model + personality, and docs/agent-brains.md agrees ----
+MODELS = {"opus", "sonnet", "haiku"}
+bad_models = {k: fm.get("model") for k, (fm, _) in agents.items() if fm.get("model") not in MODELS}
+check("every agent sets model: opus, sonnet or haiku", not bad_models, str(bad_models))
+want = {"orchestrator": "opus", "opencv-js-expert": "opus", "wasm-expert": "opus"}
+check("hard-reasoning agents (orchestrator, OpenCV.js, WebAssembly) run on opus",
+      all(agents[k][0].get("model") == v for k, v in want.items()))
+pers = [k for k, (fm, b) in agents.items() if not re.search(r"^## Personality\n.*?first name is \*\*\w+\*\*", b, re.S | re.M)]
+check("every agent file has a Personality section with its first name", not pers, ", ".join(pers))
+brains = REPO / "docs/agent-brains.md"
+table = {}
+if brains.exists():
+    for line in brains.read_text().splitlines():
+        c = [x.strip() for x in line.strip().strip("|").split("|")]
+        if len(c) == 6 and c[0].startswith("`"):
+            table[c[0].strip("`")] = (c[1].strip("*"), c[2].strip("`"), c[5])
+mism = []
+for k, (fm, b) in agents.items():
+    row = table.get(k)
+    first = re.search(r"first name is \*\*(\w+)\*\*", b)
+    if not row: mism.append(f"{k}: missing from docs/agent-brains.md"); continue
+    if row[1] != fm.get("model"): mism.append(f"{k}: table says {row[1]}, file says {fm.get('model')}")
+    if not first or row[0] != first.group(1): mism.append(f"{k}: name differs")
+    if f"knowledge/{k}/" not in row[2]: mism.append(f"{k}: knowledge folder column wrong")
+check("docs/agent-brains.md lists all 10 agents with the same name, model and knowledge folder as the agent files", not mism and len(table) == 10, "; ".join(mism))
+
 # ---- the validator must catch mistakes ----
 fm, body = sample_agent
 bad = dict(fm, skills=list(skills)[:33])
 check("catches > 32 preloaded skills", any("> 32" in x for x in agent_problems("print-layout-reviewer", bad, body, False)))
 bad = dict(fm, skills=["no-such-skill"])
 check("catches an unknown skill", any("unknown skills" in x for x in agent_problems("print-layout-reviewer", bad, body, False)))
+bad_brains = {k: (dict(fm, model="inherit") if k == "wasm-expert" else fm) for k, (fm, _) in agents.items()}
+check("catches an agent left on model: inherit", [k for k, fm in bad_brains.items() if fm.get("model") not in MODELS] == ["wasm-expert"])
 check("catches a missing 'Before you answer' section",
       any("Before you answer" in x for x in agent_problems("print-layout-reviewer", fm, body.replace("## Before you answer", "## Notes"), False)))
 sys.exit(1 if failed else 0)

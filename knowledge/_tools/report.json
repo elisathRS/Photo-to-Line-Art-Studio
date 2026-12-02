@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-02T22:19:50.555Z",
+  "ranAt": "2026-12-02T22:28:56.049Z",
   "chromium": "158.0.8127.36",
   "node": "v22.23.5",
   "total": 24,
@@ -8,7 +8,7 @@
     {
       "example": "frontend-engineer/examples/01-file-to-preview.pw.mjs",
       "kind": "node",
-      "ms": 1802,
+      "ms": 1959,
       "pass": true,
       "checks": [
         {
@@ -49,7 +49,7 @@
     {
       "example": "frontend-engineer/examples/02-latest-wins-preview.html",
       "kind": "browser",
-      "ms": 730,
+      "ms": 724,
       "pass": true,
       "checks": [
         {
@@ -77,7 +77,7 @@
     {
       "example": "frontend-engineer/examples/03-print-page.pw.mjs",
       "kind": "node",
-      "ms": 356,
+      "ms": 391,
       "pass": true,
       "checks": [
         {
@@ -106,7 +106,7 @@
     {
       "example": "indexeddb-expert/examples/01-open-upgrade-migrate.html",
       "kind": "browser",
-      "ms": 72,
+      "ms": 91,
       "pass": true,
       "checks": [
         {
@@ -154,7 +154,7 @@
     {
       "example": "indexeddb-expert/examples/02-atomic-save-blobs-index.html",
       "kind": "browser",
-      "ms": 134,
+      "ms": 80,
       "pass": true,
       "checks": [
         {
@@ -197,7 +197,7 @@
     {
       "example": "indexeddb-expert/examples/03-blocked-upgrade.html",
       "kind": "browser",
-      "ms": 367,
+      "ms": 366,
       "pass": true,
       "checks": [
         {
@@ -235,7 +235,7 @@
     {
       "example": "meta-agent/examples/03-validate-team.test.py",
       "kind": "python",
-      "ms": 63,
+      "ms": 79,
       "pass": true,
       "checks": [
         {
@@ -283,11 +283,31 @@
           "pass": true
         },
         {
+          "name": "every agent sets model: opus, sonnet or haiku — {}",
+          "pass": true
+        },
+        {
+          "name": "hard-reasoning agents (orchestrator, OpenCV.js, WebAssembly) run on opus",
+          "pass": true
+        },
+        {
+          "name": "every agent file has a Personality section with its first name",
+          "pass": true
+        },
+        {
+          "name": "docs/agent-brains.md lists all 10 agents with the same name, model and knowledge folder as the agent files",
+          "pass": true
+        },
+        {
           "name": "catches > 32 preloaded skills",
           "pass": true
         },
         {
           "name": "catches an unknown skill",
+          "pass": true
+        },
+        {
+          "name": "catches an agent left on model: inherit",
           "pass": true
         },
         {
@@ -300,7 +320,7 @@
     {
       "example": "netlify-release-engineer/examples/01-netlify-toml.test.py",
       "kind": "python",
-      "ms": 32,
+      "ms": 38,
       "pass": true,
       "checks": [
         {
@@ -357,7 +377,7 @@
     {
       "example": "netlify-release-engineer/examples/02-verify-deploy.pw.mjs",
       "kind": "node",
-      "ms": 819,
+      "ms": 1198,
       "pass": true,
       "checks": [
         {
@@ -382,7 +402,7 @@
     {
       "example": "opencv-js-expert/examples/01-canny-edges.html",
       "kind": "browser",
-      "ms": 535,
+      "ms": 570,
       "pass": true,
       "checks": [
         {
@@ -415,7 +435,7 @@
     {
       "example": "opencv-js-expert/examples/02-contours-perspective-warp.html",
       "kind": "browser",
-      "ms": 505,
+      "ms": 559,
       "pass": true,
       "checks": [
         {
@@ -453,7 +473,7 @@
     {
       "example": "opencv-js-expert/examples/03-adaptive-threshold-uneven-light.html",
       "kind": "browser",
-      "ms": 496,
+      "ms": 510,
       "pass": true,
       "checks": [
         {
@@ -481,7 +501,7 @@
     {
       "example": "orchestrator/examples/01-check-plan.test.py",
       "kind": "python",
-      "ms": 41,
+      "ms": 34,
       "pass": true,
       "checks": [
         {
@@ -518,7 +538,7 @@
     {
       "example": "qa-test-engineer/examples/01-idb-persists-across-reload.pw.mjs",
       "kind": "node",
-      "ms": 725,
+      "ms": 643,
       "pass": true,
       "checks": [
         {
@@ -547,7 +567,7 @@
     {
       "example": "qa-test-engineer/examples/02-ink-coverage.test.mjs",
       "kind": "node",
-      "ms": 38,
+      "ms": 37,
       "pass": true,
       "checks": [
         {
@@ -588,7 +608,7 @@
     {
       "example": "qa-test-engineer/examples/03-axe-scan.pw.mjs",
       "kind": "node",
-      "ms": 596,
+      "ms": 612,
       "pass": true,
       "checks": [
         {
@@ -621,7 +641,7 @@
     {
       "example": "ui-designer-apple-liquid-glass/examples/01-glass-toolbar.pw.mjs",
       "kind": "node",
-      "ms": 380,
+      "ms": 385,
       "pass": true,
       "checks": [
         {
@@ -731,7 +751,7 @@
     {
       "example": "ui-designer-apple-liquid-glass/examples/03-icons.test.py",
       "kind": "python",
-      "ms": 33,
+      "ms": 31,
       "pass": true,
       "checks": [
         {
@@ -824,7 +844,7 @@
     {
       "example": "ux-designer-apple-hig/examples/02-copy-lint.test.mjs",
       "kind": "node",
-      "ms": 35,
+      "ms": 36,
       "pass": true,
       "checks": [
         {
@@ -877,7 +897,7 @@
     {
       "example": "ux-designer-apple-hig/examples/03-detail-slider.pw.mjs",
       "kind": "node",
-      "ms": 446,
+      "ms": 408,
       "pass": true,
       "checks": [
         {
@@ -930,7 +950,7 @@
     {
       "example": "wasm-expert/examples/01-instantiate-streaming-mime.html",
       "kind": "browser",
-      "ms": 87,
+      "ms": 72,
       "pass": true,
       "checks": [
         {
@@ -973,7 +993,7 @@
     {
       "example": "wasm-expert/examples/02-memory-grow-detach.html",
       "kind": "browser",
-      "ms": 77,
+      "ms": 67,
       "pass": true,
       "checks": [
         {
@@ -1021,7 +1041,7 @@
     {
       "example": "wasm-expert/examples/03-worker-module-transfer.html",
       "kind": "browser",
-      "ms": 89,
+      "ms": 86,
       "pass": true,
       "checks": [
         {
