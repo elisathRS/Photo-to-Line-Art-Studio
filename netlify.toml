@@ -1,0 +1,73 @@
+# Netlify configuration for Photo-to-Line-Art Studio (owner: Harbor, docs/04).
+# Static site: no build step, no functions, no redirects, no environment variables.
+# Header rules are the same for production and Deploy Previews (Netlify headers are not context-specific).
+# Rules never set the same header on the same path, so precedence between rules never matters.
+
+[build]
+  publish = "public"
+  # no `command`: the files in public/ are deployed exactly as committed
+
+# 1. Security headers on every response.
+#    script-src 'unsafe-eval': opencv.js 4.13.0 compiles generated JS at runtime (EvalError without it).
+#    'wasm-unsafe-eval' is not added: 'unsafe-eval' already allows Wasm compilation, and the
+#    tested failing case was 'self' + 'wasm-unsafe-eval' without 'unsafe-eval' (docs/04 §4.2).
+#    connect-src data: is for the single-file build's embedded Wasm; blob: is for in-page reads of object URLs.
+#    Nothing may connect to another origin: photos never leave the device.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+
+# 2. Pinned engine: the version is in the path, so the content never changes and can be cached for a year.
+#    Upgrading OpenCV means a new folder (for example /vendor/opencv-4.14.0/), never an overwrite.
+[[headers]]
+  for = "/vendor/opencv-4.13.0/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# 3. Wasm MIME type. Set explicitly: the default for .wasm is unverified (docs/04 §4.2).
+#    Only matters for the split build (opencv.wasm); harmless otherwise.
+[[headers]]
+  for = "/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+
+# 4. App pages and code revalidate on every load (ETag 304 behaviour is unverified, docs/04 §4.3).
+#    A new deploy is picked up on the next load; no long max-age for unversioned files.
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/cv-worker.js"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# 5. Icons change rarely: moderate caching (one day), no immutable.
+[[headers]]
+  for = "/icons/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+# Deliberately NO SPA catch-all redirect (/* /index.html 200). A typo'd /vendor path must return 404,
+# not HTML with status 200, or opencv.js fails with a confusing syntax error (docs/05 A).
+# Deliberately NO Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy: no SharedArrayBuffer is used.
