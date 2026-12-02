@@ -1,0 +1,181 @@
+# 2. WebAssembly, `cv.Mat` memory, and Web Workers
+
+> Sources: webassembly.org (home page and `features.json`); MDN *WebAssembly*, *WebAssembly concepts*, `WebAssembly.instantiateStreaming()`, `WebAssembly.Memory`, *Using Web Workers*, `Worker.terminate()`, `OffscreenCanvas`, `Window.crossOriginIsolated`, `SharedArrayBuffer`; OpenCV.js *Introduction*, *Using OpenCV.js*, *Basic Operations*, *Build OpenCV.js*. Items marked *(build)* were measured on the `opencv.js` 4.12 build.
+
+## 2.1 What WebAssembly is and why it makes OpenCV.js fast
+
+- webassembly.org: "WebAssembly (abbreviated *Wasm*) is a **binary instruction format for a stack-based virtual machine**. Wasm is designed as a portable compilation target for programming languages." It is "encoded in a size- and load-time-efficient binary format" and "aims to execute at native speed by taking advantage of common hardware capabilities."
+- Safety: Wasm "describes a memory-safe, sandboxed execution environment… When embedded in the web, WebAssembly will enforce the same-origin and permissions security policies of the browser."
+- MDN: "a low-level assembly-like language that brings near-native performance to the web. It serves as a compilation target for languages like C/C++." It is "designed to complement and run alongside JavaScript."
+- MDN Concepts:
+  - **Module**: "a WebAssembly binary that has been compiled by the browser into executable machine code… stateless… can be explicitly shared between windows and workers."
+  - **Memory**: "A growable buffer that contains the linear array of bytes read and written by WebAssembly's low-level memory access instructions."
+  - **Instance**: "A Module paired with all the state it uses at runtime including Memories, Tables, and imported values."
+  - "Given a WebAssembly instance, JavaScript code can synchronously call its exports, which are exposed as normal JavaScript functions."
+- Emscripten (MDN): "more than a compiler — it is a full toolchain… it can also generate the necessary JavaScript 'glue' code for loading and running the module."
+
+**Why this matters for OpenCV.js.** OpenCV's C++ image kernels (bilateral filter, Canny, morphology) are compiled ahead of time with Emscripten/LLVM into Wasm. They run as statically typed machine code over a flat byte array (linear memory), with no JS object allocation, no dynamic type checks and no garbage-collection pauses inside the hot loops. JavaScript only calls the exported functions through Embind glue. The JS ↔ Wasm call overhead is paid **once per OpenCV call, not once per pixel**, so a whole-image `bilateralFilter` is a single call that loops over millions of pixels in native-like code. Rule of thumb for agents: **never write per-pixel loops in JS when an OpenCV function exists.**
+
+### SIMD and threads
+
+webassembly.org feature table (`features.json`):
+
+| Feature | Chrome | Firefox | Safari |
+|---|---|---|---|
+| Fixed-width SIMD (phase 5) | 91 | 89 | 16.4 |
+| Threads (phase 4) | 74 | 79 | 14.1 (iOS 14.5) |
+| Bulk memory (phase 5) | 75 | 79 | 15 |
+
+- The OpenCV docs (*Build OpenCV.js*) still describe `--simd` and `--threads` as optional builds. They note that threads "only works in browser" and that the default thread count is the number of logical cores. The prebuilt docs file is the plain Wasm build.
+- *(build)* The 4.12 prebuilt `opencv.js` contains **no `SharedArrayBuffer` use** and allocates a normal (non-shared) `WebAssembly.Memory`. It is **single-threaded**.
+- Threaded Wasm needs `SharedArrayBuffer`, which requires a **cross-origin isolated** page (`Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp`; see MDN `crossOriginIsolated`). **This app does not need these headers** with the default build. Keep it that way unless a threaded build is adopted, because COEP also breaks loading cross-origin images that lack CORS/CORP.
+
+### Loading Wasm and MIME types
+- MDN `WebAssembly.instantiateStreaming()`: "If the response has an incorrect MIME type (instead of `application/wasm`), the promise rejects with a `TypeError`." This matters only if you deploy a **separate `.wasm` file** (`--disable_single_file` builds). Emscripten glue falls back to `ArrayBuffer` instantiation in some builds, but don't rely on it (see [topic 4](04-netlify-deployment.md)).
+- *(build)* The prebuilt `opencv.js` embeds the Wasm binary as a `data:application/octet-stream;base64,…` string inside the JS file (10,872,779 bytes total). There is no separate `.wasm` request, so no Wasm MIME issue arises.
+
+## 2.2 Why every `cv.Mat` must be deleted
+
+From OpenCV.js *Using OpenCV.js*:
+
+> "You have to call delete method of cv.Mat to free memory allocated in Emscripten's heap. Please refer to Memory management of Emscripten for details."
+
+*Basic Operations*: "Don't forget to delete cv.Mat when you don't want to use it any more." The same note covers `cv.MatVector` and "the Mat you get from MatVector".
+
+Why:
+1. A `cv.Mat` JS object is a **small handle**. The pixel buffer is allocated by C++ (`malloc`/`new`) inside the Wasm **linear memory**, which is one big `ArrayBuffer`.
+2. The JS garbage collector can see the handle but not the C++ allocation. Collecting the handle **does not free** the pixels. Only `mat.delete()` runs the C++ destructor.
+3. MDN `WebAssembly.Memory`: it is "a resizable `ArrayBuffer`… that holds raw bytes"; `grow()` adds 64 KiB pages and "**detaches the previous `buffer`**". Any `mat.data` `Uint8Array` view you kept becomes invalid after the heap grows. Copy data out (`new Uint8ClampedArray(mat.data)`) before doing more OpenCV work.
+4. *(build)* The 4.12 build creates `new WebAssembly.Memory({ initial: INITIAL_TOTAL_MEMORY/64KiB, maximum: 1073741824/64KiB })`. The heap starts small (16 MiB minimum), grows on demand, and **cannot exceed 1 GiB**. Past that, allocation fails and OpenCV throws. The module is often left in a broken state until the worker is restarted.
+
+Memory budget for this app (8-bit images):
+
+| Image | RGBA Mat | RGB Mat | Gray Mat |
+|---|---|---|---|
+| 12 MP phone photo (4000×3000) | 48 MB | 36 MB | 12 MB |
+| Downscaled to 2000×1500 | 12 MB | 9 MB | 3 MB |
+
+The pipeline in topic 1 holds about 8–10 Mats at once. That is **~250 MB at full 12 MP**, versus **~60 MB at 2000 px**. If you leak just the RGBA + RGB Mats on every slider change, a 12 MP photo exhausts the 1 GiB heap in about 12 regenerations. Hence:
+
+- **Downscale first** (default long edge 2000 px; offer 3000 px "print quality").
+- **Track and delete in `finally`** (the `M()` registry pattern in topic 1). Delete kernels (`getStructuringElement`, `cv.Mat.ones`) too.
+- Don't create Mats in a loop without deleting them. Reuse `dst` Mats across slider changes, or simply allocate and free per run.
+- `cv.Size`, `cv.Point` and `cv.Scalar` are plain JS value objects and need no delete. `Mat`, `MatVector` and other C++ class instances do.
+- Optionally, in debug builds, log the heap size (`cv.HEAP8.length` where exposed) after each run to catch leaks. It should stay flat after warm-up.
+
+## 2.3 Run the heavy work in a Web Worker
+
+MDN *Using Web Workers*:
+- "Web Workers are a simple means for web content to run scripts in background threads. The worker thread can perform tasks **without interfering with the user interface**."
+- "You can't directly manipulate the DOM from inside a worker… But you can use a large number of items available under `window`, including… data storage mechanisms like **IndexedDB**."
+- "Data is sent between workers and the main thread via a system of messages — both sides send their messages using the `postMessage()` method… The data is copied rather than shared." It can also be "**transferred** (moved)."
+- `importScripts()` "lets them import scripts… This is done synchronously." It throws `NETWORK_ERROR` if the script can't be loaded.
+- "If you need to immediately terminate a running worker from the main thread, you can do so by calling the worker's `terminate` method." A runtime error in the worker fires the worker's `error` event (an `ErrorEvent`).
+
+MDN `OffscreenCanvas`: "Rendering operations can also be run inside a worker context, allowing you to run some tasks in a separate thread and avoid heavy work on the main thread."
+
+A `bilateralFilter` with d=9 on a multi-megapixel image can take **hundreds of milliseconds to several seconds**. On the main thread that freezes scrolling, slider dragging and the webcam preview. In a worker, the UI stays responsive and can show a spinner and a Cancel button.
+
+### Architecture
+
+```
+Main thread (UI)                                    Worker (cv-worker.js, classic)
+────────────────                                    ──────────────────────────────
+<input type=file> / getUserMedia frame              importScripts('/vendor/opencv-4.12.0/opencv.js')
+  │ createImageBitmap(blob, {resizeWidth…})          wait for runtime → postMessage({type:'ready'})
+  │ postMessage({type:'process', id, bitmap,
+  │              settings}, [bitmap])  ──transfer──▶ OffscreenCanvas(w,h).getContext('2d')
+  │                                                   drawImage(bitmap); bitmap.close()
+  │                                                   getImageData → cv.matFromImageData
+  │                                                   lineArt(...)  (topic 1)
+  │                                                   OffscreenCanvas.putImageData(result)
+  │                                                   convertToBlob({type:'image/png'})
+  │   ◀──── postMessage({type:'done', id, blob, w, h, ms})
+  │ URL.createObjectURL(blob) → <img> preview
+  │ save Blob + settings to IndexedDB (topic 3)
+```
+
+Worker skeleton:
+
+```js
+// cv-worker.js (classic worker: new Worker('/cv-worker.js'))
+importScripts('/vendor/opencv-4.12.0/opencv.js', '/js/line-art.js'); // line-art.js defines lineArt(cv, imageData, s)
+
+let cvReady = new Promise((res) => {
+  if (self.cv && self.cv.Mat) res();
+  else if (self.cv instanceof Promise) self.cv.then((c) => { self.cv = c; res(); });
+  else self.cv.onRuntimeInitialized = res;
+});
+cvReady.then(() => postMessage({ type: 'ready' }));
+
+self.onmessage = async ({ data: msg }) => {
+  if (msg.type !== 'process') return;
+  await cvReady;
+  const t0 = performance.now();
+  try {
+    const { bitmap, settings } = msg;
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const input = ctx.getImageData(0, 0, c.width, c.height);
+    const out = lineArt(self.cv, input, settings);       // returns ImageData, Mats already deleted
+    const oc = new OffscreenCanvas(out.width, out.height);
+    oc.getContext('2d').putImageData(out, 0, 0);
+    const blob = await oc.convertToBlob({ type: 'image/png' });
+    postMessage({ type: 'done', id: msg.id, blob, width: out.width, height: out.height, ms: performance.now() - t0 });
+  } catch (err) {
+    const message = typeof err === 'number' && self.cv.exceptionFromPtr
+      ? self.cv.exceptionFromPtr(err).msg     // OpenCV C++ exceptions arrive as numeric pointers
+      : String(err && err.message || err);
+    postMessage({ type: 'error', id: msg.id, message });
+  }
+};
+```
+
+Main-thread client with timeout, cancellation and restart:
+
+```js
+class CvEngine {
+  constructor() { this.spawn(); }
+  spawn() {
+    this.worker = new Worker('/cv-worker.js');
+    this.ready = new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('OpenCV load timeout')), 30000);
+      this.worker.addEventListener('message', (e) => { if (e.data.type === 'ready') { clearTimeout(t); res(); } });
+      this.worker.addEventListener('error', (e) => { clearTimeout(t); rej(e); });
+    });
+    this.pending = new Map();
+    this.worker.addEventListener('message', ({ data }) => {
+      const p = this.pending.get(data.id); if (!p) return;
+      this.pending.delete(data.id); clearTimeout(p.timer);
+      data.type === 'done' ? p.resolve(data) : p.reject(new Error(data.message));
+    });
+  }
+  async process(file, settings, timeoutMs = 60000) {
+    await this.ready;
+    const bitmap = await createImageBitmap(file);   // decodes off the main thread
+    const id = crypto.randomUUID();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.restart(); reject(new Error('Processing timed out')); }, timeoutMs);
+      this.pending.set(id, { resolve, reject, timer });
+      this.worker.postMessage({ type: 'process', id, bitmap, settings }, [bitmap]);   // transfer, no copy
+    });
+  }
+  restart() {                // "Cancel" or "Reset engine": also frees the whole Wasm heap
+    this.worker.terminate();
+    for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error('cancelled')); }
+    this.spawn();
+  }
+}
+```
+
+Design rules:
+- **One long-lived worker.** Loading and compiling ~11 MB of JS/Wasm is the expensive part, so don't spawn a worker per image.
+- **Use a classic worker**, not `{ type: 'module' }`, because module workers have no `importScripts` and `opencv.js` is UMD, not an ES module.
+- **Transfer, don't copy:** `ImageBitmap` and `ArrayBuffer` go in the transfer list. A `Blob` is cheap to post (it is a handle).
+- **Debounce slider changes** (~250 ms) and drop stale results (compare `id` with the latest request). Consider a fast low-res preview (long edge 800 px) while dragging, then full resolution on release.
+- **Cancellation = `terminate()` + respawn.** A running Wasm call cannot be interrupted any other way. Respawning also wipes any leaked heap.
+- **Webcam:** `getUserMedia` → `<video>` → `createImageBitmap(video)` on "Capture", then process the still. Don't run bilateral on every video frame.
+- `createImageBitmap(file, { imageOrientation: 'from-image' })` respects EXIF rotation for phone photos (default in current browsers).
+- The worker can also write to IndexedDB directly (MDN lists IndexedDB as available in workers). Keeping DB access on the main thread in one module (topic 3) is simpler to reason about, and the posted Blob is cheap.
