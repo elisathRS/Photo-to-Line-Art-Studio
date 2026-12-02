@@ -26,9 +26,9 @@ MDN storage page: "IndexedDB is a Web API for storing large data structures in t
 
 | Store | keyPath | Indexes | Value |
 |---|---|---|---|
-| `pages` | `id` (UUID string) | `createdAt`, `updatedAt`, `favorite`, `tags` (`multiEntry: true`) | `{ id, title, createdAt, updatedAt, originalId, settings, width, height, pageBlob /* PNG */, thumbBlob /* small WebP/PNG ~256 px */, favorite, tags[] }` |
+| `pages` | `id` (UUID string) | `createdAt`, `updatedAt`, `favorite`, `tags` (`multiEntry: true`) | `{ id, name, createdAt, updatedAt, originalId, settings, width, height, pageBlob /* PNG */, thumbBlob /* small WebP/PNG ~256 px */, favorite /* 0 or 1 */, tags[] }` |
 | `originals` | `id` | `createdAt` | `{ id, createdAt, fileName, mimeType, width, height, blob /* the uploaded/captured photo, downscaled to ≤ 3000 px */ }` |
-| `settings` | `key` | none | `{ key: 'defaults', detail, thickness, style, maxSide, … }`, `{ key: 'ui', theme, lastPreset }` |
+| `settings` | `key` | none | `{ key, value }`, e.g. `{ key: 'defaults', value: { detail, thickness, style, maxSide } }`, `{ key: 'ui', value: { theme, lastPreset } }` |
 | `history` | `id` (autoIncrement) | `pageId`, `at` | `{ id, at, action: 'create'|'regenerate'|'rename'|'delete'|'export'|'print', pageId, settings }` |
 
 Design notes:
@@ -38,101 +38,39 @@ Design notes:
 - Settings save the per-page `settings` object so "regenerate" and "duplicate with thicker lines" are deterministic.
 - Generate `id`s with `crypto.randomUUID()`.
 
-### Open and upgrade code
+### Implementation: `public/js/db.js` (the code is the reference now)
 
-```js
-const DB_NAME = 'line-art-studio';
-const DB_VERSION = 1;          // bump ONLY with a new `if (oldVersion < N)` block below
+The snippets that used to be here were never executed. They are replaced by `public/js/db.js`, which was run in Chromium (see "Test evidence" below). Changes against the old snippets, all deliberate:
+- The page field is `name` (not `title`); `favorite` is stored as `0`/`1` because booleans are not valid IndexedDB keys and would never appear in the `favorite` index. `settings` rows are `{ key, value }`.
+- `txDone` rejects only on `abort`, with `tx.error || lastRequestError` (the old `rej(tx.error)` in `onerror` rejected with `null`, see knowledge note 02).
+- Migrations run as a loop over `(oldVersion, newVersion]`, one entry per version in `MIGRATIONS`.
+- One save transaction uses the default durability for all three stores (durability is per transaction, so `history` cannot be `relaxed` inside the save).
 
-export function openDb({ onBlocked, onVersionChange } = {}) {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+**Connection.** `openDB()` is a singleton promise. `onversionchange` closes the connection, clears the singleton and emits `versionchange`. `onclose` emits `close`. `blocked` is emitted while an upgrade waits; after `blockedTimeoutMs` (15 s) `openDB` rejects with `DbBlockedError` (a late success closes its connection, so nothing leaks). If a transaction starts on a connection that is closing, the helper reopens once.
 
-    req.onupgradeneeded = (event) => {
-      const db = req.result;
-      const tx = req.transaction;              // the versionchange transaction
-      const old = event.oldVersion;            // 0 when the DB is brand new
-      if (old < 1) {
-        const pages = db.createObjectStore('pages', { keyPath: 'id' });
-        pages.createIndex('createdAt', 'createdAt');
-        pages.createIndex('updatedAt', 'updatedAt');
-        pages.createIndex('favorite', 'favorite');
-        pages.createIndex('tags', 'tags', { multiEntry: true });
-        db.createObjectStore('originals', { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
-        db.createObjectStore('settings', { keyPath: 'key' });
-        const h = db.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
-        h.createIndex('pageId', 'pageId');
-        h.createIndex('at', 'at');
-      }
-      // if (old < 2) { tx.objectStore('pages').createIndex('title', 'title'); }   // future migration
-    };
+**Exported API** (all async unless noted):
 
-    req.onblocked = () => onBlocked?.();       // another tab holds an older version open
-    req.onerror = () => reject(req.error);     // includes VersionError (on-disk version is newer)
-    req.onsuccess = () => {
-      const db = req.result;
-      db.onversionchange = () => {             // a newer tab wants to upgrade: get out of its way
-        db.close();
-        onVersionChange?.();                   // e.g. show "App updated. Reload this tab."
-      };
-      db.onclose = () => console.warn('IndexedDB closed unexpectedly');
-      resolve(db);
-    };
-  });
-}
-```
+| Function | Result |
+|---|---|
+| `openDB({blockedTimeoutMs})` | `IDBDatabase` |
+| `savePage({name, original?, page, thumbnail, settings, width?, height?})` | `{id, originalId, createdAt}`; writes `originals`+`pages`+`history` in one transaction. `original`, `page`, `thumbnail` must be `Blob`s (anything else is `DbError` `invalid`) |
+| `listPages({limit})` | page records newest first, **without `pageBlob`**, with `thumbBlob` |
+| `getPage(id)` / `getOriginal(id)` | full record / original record, or `undefined` |
+| `renamePage(id, name)` | `void`; `DbError` `not-found` if unknown |
+| `deletePage(id)` | `true` if it existed; removes page + original + adds history, one transaction |
+| `getSetting(key, fallback)` / `setSetting(key, value)` | value / `void` |
+| `storageEstimate()` | `{supported, usage, quota, percent, persisted}` |
+| `requestPersist()` | `true` / `false` / `null` (unsupported) |
+| `resetAppData({timeoutMs})` | `{status:'deleted'}` or `{status:'blocked'}` |
+| `onDbEvent(fn)` | unsubscribe function; events `blocked`, `unblocked`, `versionchange`, `close` |
 
-MDN on multi-tab upgrades: "When you call `open()` with a greater version than the actual version of the database, all other open databases must explicitly acknowledge the request before you can start making changes… (an `onblocked` event is fired until they are closed or reloaded)." "If you don't do this [close on `onversionchange`] then the upgrade won't happen until the user closes the tab." See [topic 5](05-troubleshooting-hangs-devtools.md) for what this looks like when it goes wrong.
+**Errors** (all extend `DbError`, which has `.code` and `.cause`): `DbUnavailableError` (`unavailable`), `DbBlockedError` (`blocked`), `DbVersionError` (`version`, the disk is newer: "Reload to continue"), `StorageFullError` (`quota`, the write was rolled back: "Manage storage"). Others: `invalid`, `not-found`, `unknown`.
 
-### Promise helper and an atomic save
+Export/import (`exportLibrary`/`importLibrary`) is not built yet.
 
-```js
-const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-const txDone = (tx) => new Promise((res, rej) => {
-  tx.oncomplete = res;
-  tx.onerror = () => rej(tx.error);
-  tx.onabort = () => rej(tx.error || new DOMException('Aborted', 'AbortError'));
-});
+### Test evidence
 
-export async function savePage(db, { original, page }) {
-  // Everything async (encoding blobs, thumbnails) happens BEFORE the transaction opens.
-  const tx = db.transaction(['pages', 'originals', 'history'], 'readwrite');
-  if (original) tx.objectStore('originals').put(original);
-  tx.objectStore('pages').put(page);
-  tx.objectStore('history').add({ at: Date.now(), action: 'create', pageId: page.id, settings: page.settings });
-  await txDone(tx);                                   // resolves only after commit
-}
-
-export async function listPagesNewestFirst(db, limit = 50) {
-  const idx = db.transaction('pages').objectStore('pages').index('createdAt');
-  const out = [];
-  return new Promise((res, rej) => {
-    const r = idx.openCursor(null, 'prev');
-    r.onerror = () => rej(r.error);
-    r.onsuccess = () => {
-      const c = r.result;
-      if (!c || out.length >= limit) return res(out);
-      const { pageBlob, ...meta } = c.value;          // the full page is not needed for the grid
-      out.push(meta);
-      c.continue();
-    };
-  });
-}
-
-export async function deletePage(db, id) {
-  const tx = db.transaction(['pages', 'originals', 'history'], 'readwrite');
-  const pages = tx.objectStore('pages');
-  const page = await reqP(pages.get(id));             // an IDB request keeps tx alive
-  if (page) {
-    pages.delete(id);
-    if (page.originalId) tx.objectStore('originals').delete(page.originalId);
-    tx.objectStore('history').add({ at: Date.now(), action: 'delete', pageId: id });
-  }
-  await txDone(tx);
-}
-```
-
-Awaiting `reqP(store.get())` inside a transaction is fine because the continuation runs in the same microtask checkpoint as the request's success event. Awaiting anything **non-IDB** there is not. A small wrapper such as `idb` (Jake Archibald) encodes these rules if the team prefers a library.
+Scratch tests (not in `tests/`; Vera should port them): Playwright + Chromium against `public/` served by a tiny Node server. 🧪 19 checks, all pass: save with Blobs, reload, list/get/rename/delete; failed save rolls back all three stores; two tabs where tab B opens v2 (tab A closes itself, no `blocked`, then gets `DbVersionError`); `resetAppData` with a cooperative tab, and with a non-cooperative connection (`blocked`, then completes once it closes); `QuotaExceededError` via CDP `Storage.overrideQuotaForOrigin` becomes `StorageFullError` with nothing written. 🧪 The blocked-open path (`DbBlockedError` after the timeout, then a clean reopen) was run on a copy of `db.js` with `DB_VERSION = 2`. ❓ Firefox and WebKit were not run (only Chromium is installed).
 
 ## 3.4 Storage limits, persistence and eviction
 
