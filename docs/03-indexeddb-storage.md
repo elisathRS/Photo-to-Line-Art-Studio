@@ -27,7 +27,7 @@ MDN storage page: "IndexedDB is a Web API for storing large data structures in t
 | Store | keyPath | Indexes | Value |
 |---|---|---|---|
 | `pages` | `id` (UUID string) | `createdAt`, `updatedAt`, `favorite`, `tags` (`multiEntry: true`) | `{ id, name, createdAt, updatedAt, originalId, settings, width, height, pageBlob /* PNG */, thumbBlob /* small WebP/PNG ~256 px */, favorite /* 0 or 1 */, tags[] }` |
-| `originals` | `id` | `createdAt` | `{ id, createdAt, fileName, mimeType, width, height, blob /* the uploaded/captured photo, downscaled to ≤ 3000 px */ }` |
+| `originals` | `id` | `createdAt` | `{ id, createdAt, fileName, mimeType, blob /* the uploaded/captured photo, downscaled to ≤ 3000 px */ }` |
 | `settings` | `key` | none | `{ key, value }`, e.g. `{ key: 'defaults', value: { detail, thickness, style, maxSide } }`, `{ key: 'ui', value: { theme, lastPreset } }` |
 | `history` | `id` (autoIncrement) | `pageId`, `at` | `{ id, at, action: 'create'|'regenerate'|'rename'|'delete'|'export'|'print', pageId, settings }` |
 
@@ -46,7 +46,7 @@ The snippets that used to be here were never executed. They are replaced by `pub
 - Migrations run as a loop over `(oldVersion, newVersion]`, one entry per version in `MIGRATIONS`.
 - One save transaction uses the default durability for all three stores (durability is per transaction, so `history` cannot be `relaxed` inside the save).
 
-**Connection.** `openDB()` is a singleton promise. `onversionchange` closes the connection, clears the singleton and emits `versionchange`. `onclose` emits `close`. `blocked` is emitted while an upgrade waits; after `blockedTimeoutMs` (15 s) `openDB` rejects with `DbBlockedError` (a late success closes its connection, so nothing leaks). If a transaction starts on a connection that is closing, the helper reopens once.
+**Connection.** `openDB()` is a singleton promise. `onversionchange` closes the connection, clears the singleton and emits `versionchange`. `onclose` emits `close`. `blocked` is emitted while an upgrade waits; after `blockedTimeoutMs` (15 s) `openDB` rejects with `DbBlockedError` (a late success emits `unblocked`, then closes its connection, so nothing leaks). `resetAppData` does not wait for a blocked in-flight open (it waits at most 250 ms, then deletes; the pending open closes itself when it succeeds). If a transaction starts on a connection that is closing, the helper reopens once.
 
 **Exported API** (all async unless noted):
 
@@ -54,7 +54,7 @@ The snippets that used to be here were never executed. They are replaced by `pub
 |---|---|
 | `openDB({blockedTimeoutMs})` | `IDBDatabase` |
 | `savePage({name, original?, page, thumbnail, settings, width?, height?})` | `{id, originalId, createdAt}`; writes `originals`+`pages`+`history` in one transaction. `original`, `page`, `thumbnail` must be `Blob`s (anything else is `DbError` `invalid`) |
-| `listPages({limit})` | page records newest first, **without `pageBlob`**, with `thumbBlob` |
+| `listPages({limit})` | page records newest first, **without `pageBlob`** in the result, with `thumbBlob`. The cursor still deserializes each full record (`pageBlob` is a Blob handle, so the bytes are not read into memory), then drops the field; a separate `thumbs` store is the fix if the grid gets slow past ~100 pages. `createdAt` is strictly increasing per tab, so same-millisecond saves keep newest-first order |
 | `getPage(id)` / `getOriginal(id)` | full record / original record, or `undefined` |
 | `renamePage(id, name)` | `void`; `DbError` `not-found` if unknown |
 | `deletePage(id)` | `true` if it existed; removes page + original + adds history, one transaction |
@@ -64,13 +64,13 @@ The snippets that used to be here were never executed. They are replaced by `pub
 | `resetAppData({timeoutMs})` | `{status:'deleted'}` or `{status:'blocked'}` |
 | `onDbEvent(fn)` | unsubscribe function; events `blocked`, `unblocked`, `versionchange`, `close` |
 
-**Errors** (all extend `DbError`, which has `.code` and `.cause`): `DbUnavailableError` (`unavailable`), `DbBlockedError` (`blocked`), `DbVersionError` (`version`, the disk is newer: "Reload to continue"), `StorageFullError` (`quota`, the write was rolled back: "Manage storage"). Others: `invalid`, `not-found`, `unknown`.
+**Errors** (all extend `DbError`, which has `.code` and `.cause`): `DbClosedError` (`closed`, new: `AbortError`/`InvalidStateError`, the connection went away or the transaction was aborted by the browser; UI offers "Reload"), `DbUnavailableError` (`unavailable`), `DbBlockedError` (`blocked`), `DbVersionError` (`version`, the disk is newer: "Reload to continue"), `StorageFullError` (`quota`, the write was rolled back: "Manage storage"). Others: `invalid`, `not-found`, `unknown`.
 
 Export/import (`exportLibrary`/`importLibrary`) is not built yet.
 
 ### Test evidence
 
-Scratch tests (not in `tests/`; Vera should port them): Playwright + Chromium against `public/` served by a tiny Node server. 🧪 19 checks, all pass: save with Blobs, reload, list/get/rename/delete; failed save rolls back all three stores; two tabs where tab B opens v2 (tab A closes itself, no `blocked`, then gets `DbVersionError`); `resetAppData` with a cooperative tab, and with a non-cooperative connection (`blocked`, then completes once it closes); `QuotaExceededError` via CDP `Storage.overrideQuotaForOrigin` becomes `StorageFullError` with nothing written. 🧪 The blocked-open path (`DbBlockedError` after the timeout, then a clean reopen) was run on a copy of `db.js` with `DB_VERSION = 2`. ❓ Firefox and WebKit were not run (only Chromium is installed).
+Specs: `tests/specs/04-save-reload-library.test.mjs`, `05-blocked-upgrade.test.mjs`, `06-*.test.mjs`, run with `node tests/run-all.mjs 04` (and 05, 06). Results are listed in Vera's validation notes. ❓ Firefox and WebKit were not run (only Chromium is installed).
 
 ## 3.4 Storage limits, persistence and eviction
 

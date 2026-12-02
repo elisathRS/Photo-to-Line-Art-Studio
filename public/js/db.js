@@ -8,7 +8,7 @@ export const DB_VERSION = 1; // bump ONLY together with a new migration block in
 
 // ---------------------------------------------------------------- errors
 
-/** Base class. `code` is one of: 'unavailable' | 'blocked' | 'version' | 'quota' | 'not-found' | 'invalid' | 'unknown'. */
+/** Base class. `code` is one of: 'unavailable' | 'blocked' | 'version' | 'quota' | 'closed' | 'not-found' | 'invalid' | 'unknown'. */
 export class DbError extends Error {
   constructor(code, message, cause) {
     super(message);
@@ -34,11 +34,17 @@ export class StorageFullError extends DbError {
   constructor(message, cause) { super('quota', message || 'Not enough storage space', cause); this.name = 'StorageFullError'; }
 }
 
+/** The connection was closed under us (another tab upgraded/deleted, storage cleared, tx aborted by the browser). Offer "Reload". code 'closed'. */
+export class DbClosedError extends DbError {
+  constructor(message, cause) { super('closed', message || 'The library connection was closed', cause); this.name = 'DbClosedError'; }
+}
+
 function wrap(err) {
   if (err instanceof DbError) return err;
   const name = err && err.name;
   if (name === 'QuotaExceededError' || (err && err.code === 22 && name !== 'DataError')) return new StorageFullError(undefined, err);
   if (name === 'VersionError') return new DbVersionError(undefined, err);
+  if (name === 'AbortError' || name === 'InvalidStateError') return new DbClosedError(err.message, err);
   if (name === 'SecurityError' || name === 'UnknownError') return new DbUnavailableError(err.message, err);
   return new DbError('unknown', (err && err.message) || String(err), err);
 }
@@ -127,7 +133,11 @@ export function openDB({ blockedTimeoutMs = 15000 } = {}) {
     req.onsuccess = () => {
       clearTimeout(blockedTimer);
       const db = req.result;
-      if (settled) { db.close(); return; } // we already gave up (timeout): don't leak the connection
+      if (settled) { // we already gave up (timeout): tell the UI the block is over, don't leak the connection
+        emit({ type: 'unblocked', operation: 'open' });
+        db.close();
+        return;
+      }
       settled = true;
       db.onversionchange = (e) => { // another tab wants to upgrade/delete: get out of its way
         db.close();
@@ -188,6 +198,9 @@ async function withTx(stores, mode, work, options) {
   }
 }
 
+let lastCreatedAt = 0;
+/** Strictly increasing per tab, so two saves in the same millisecond still sort newest-first. */
+const nextCreatedAt = () => (lastCreatedAt = Math.max(Date.now(), lastCreatedAt + 1));
 const newId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID()
   : 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
 const isBlob = (b) => typeof Blob !== 'undefined' && b instanceof Blob;
@@ -205,7 +218,7 @@ export async function savePage({ name, original = null, page, thumbnail, setting
   if (!isBlob(page)) throw new DbError('invalid', 'savePage: `page` must be a Blob');
   if (!isBlob(thumbnail)) throw new DbError('invalid', 'savePage: `thumbnail` must be a Blob');
   if (original != null && !isBlob(original)) throw new DbError('invalid', 'savePage: `original` must be a Blob');
-  const now = Date.now();
+  const now = nextCreatedAt();
   const id = newId();
   const originalId = original ? newId() : null;
   const record = {
@@ -354,7 +367,11 @@ export async function resetAppData({ timeoutMs = 5000 } = {}) {
   if (typeof indexedDB === 'undefined') throw new DbUnavailableError();
   const pending = dbPromise;
   dbPromise = null;
-  if (pending) { try { (await pending).close(); } catch { /* it never opened; nothing to close */ } }
+  if (pending) {
+    // Do not wait for a blocked open (up to 15 s): close it if it is open now, otherwise close it when/if it opens.
+    pending.then((db) => db.close(), () => {});
+    await Promise.race([pending.catch(() => {}), new Promise((r) => setTimeout(r, 250))]);
+  }
   return new Promise((resolve, reject) => {
     let req;
     try { req = indexedDB.deleteDatabase(DB_NAME); } catch (e) { return reject(wrap(e)); }
