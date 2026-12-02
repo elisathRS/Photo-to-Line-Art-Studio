@@ -45,6 +45,7 @@ These are the decisions the research points to. Each topic file gives the reason
 8. **Single-threaded build.** No `SharedArrayBuffer`, so no COOP/COEP headers are needed. Concurrency comes from the worker, not from Wasm threads. **If a CSP is added, it must allow `'unsafe-eval'`** (tested: `'wasm-unsafe-eval'` alone fails).
 9. **Never `await cv` directly.** On the 4.13.0 build it freezes the page (tested). Use the `onRuntimeInitialized` ready check.
 10. **Every long operation gets a timeout and a "Reset engine" path** (`worker.terminate()` + respawn), and the UI documents the DevTools recovery steps.
+11. **v1 build ownership and the `LineArt` pipeline/worker contract:** see [decisions/0001](decisions/0001-v1-build-ownership-and-worker-contract.md).
 
 ## Sources and how they were read
 
