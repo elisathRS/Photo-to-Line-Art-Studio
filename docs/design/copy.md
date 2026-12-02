@@ -1,0 +1,353 @@
+# Copy: every word the user reads
+
+Owner: Wren. Source of truth for user-facing text. Loom pastes strings from here and must not reword them; propose changes through Atlas.
+
+**Voice:** calm, plain, friendly to a parent or a child. Sentence case. Buttons start with a verb. No "OK", no "oops", no blame, no error codes in the main text (codes go under a "Details" disclosure). Every error says what happened, then the fix, in about 15 words. The only technical word in the app UI is "drawing engine", explained once on the How it works page.
+
+**Name:** the app is "Line-Art Studio" in the UI (wordmark). Page title tag: "Line-Art Studio".
+
+Evidence: wording rules ✅ `knowledge/ux-designer-apple-hig/docs/02-writing.md` and `03-alerts-and-feedback.md`. Error cases follow docs/05 §5.1 (failure modes A, C, F, G, H, I). Copy keys are not executed against a linter here; the example linter (`knowledge/ux-designer-apple-hig/examples/02-copy-lint.test.mjs`) only reads its own JSON ❓.
+
+Kinds: toast = auto-dismiss, `aria-live="polite"`; banner = non-blocking, stays until fixed; inline = next to the control; alert = modal dialog (only for destructive, uncommon actions).
+
+---
+
+## 1. App chrome and navigation
+
+| Key | Text |
+|---|---|
+| `nav.appName` | Line-Art Studio |
+| `nav.library` | Library |
+| `nav.newPage` | New page |
+| `nav.help` | Help |
+| `nav.skip` | Skip to content |
+| `nav.howItWorks` | How it works |
+| `nav.resources` | Resources |
+| `nav.backToApp` | Back to Line-Art Studio |
+| `nav.backToPage` | Back |
+| `nav.more` | More |
+
+## 2. Library and first run
+
+| Key | Kind | Text | Buttons |
+|---|---|---|---|
+| `library.empty` | empty state | Turn any photo into a coloring page. Choose a photo or use your camera to start. | Choose photo, Use camera |
+| `library.emptyPrivacy` | caption under empty state | Your photos stay on this device. | none |
+| `library.title` | heading | Your pages | none |
+| `library.count` | status | {n} pages | none |
+| `library.countOne` | status | 1 page | none |
+| `library.loading` | status | Opening your library… | none |
+| `library.cardLabel` | card accessible name | Coloring page: {title}, {date} | none |
+| `library.cardMenu` | button label | More actions for {title} | none |
+| `library.sort` | caption | Newest first | none |
+| `library.dropHint` | drop overlay | Drop a photo to start | none |
+
+Card menu items: `page.open` Open, `page.rename` Rename, `page.download` Download PNG, `page.print` Print, `page.delete` Delete.
+
+## 3. Choosing a photo and camera
+
+| Key | Kind | Text | Buttons |
+|---|---|---|---|
+| `input.choose` | button | Choose photo | none |
+| `input.camera` | button | Use camera | none |
+| `input.dropZone` | caption | Or drop a photo here | none |
+| `input.reading` | status | Opening your photo… | Cancel |
+| `camera.title` | heading | Take a photo | none |
+| `camera.starting` | status | Starting camera… | none |
+| `camera.shutter` | button (accessible name) | Take photo | none |
+| `camera.retake` | button | Retake | none |
+| `camera.use` | button | Use this photo | none |
+| `camera.close` | button | Close camera | none |
+| `camera.ready` | live announcement | Camera ready | none |
+| `camera.captured` | live announcement | Photo taken | none |
+
+## 4. Adjust screen
+
+| Key | Text |
+|---|---|
+| `adjust.title` | Adjust your page |
+| `adjust.preview` | Preview |
+| `adjust.previewAlt` | Preview of your coloring page |
+| `adjust.originalAlt` | Your original photo |
+| `adjust.compare` | Show original photo |
+| `adjust.compareOff` | Show coloring page |
+| `adjust.detail` | Detail |
+| `adjust.detailLow` | Fewer lines |
+| `adjust.detailHigh` | More lines |
+| `adjust.detailValue` | Detail {n} of 10 |
+| `adjust.thickness` | Line thickness |
+| `adjust.thicknessLow` | Thin |
+| `adjust.thicknessHigh` | Thick |
+| `adjust.thicknessValue` | Line thickness {n} of 5 |
+| `adjust.style` | Style |
+| `adjust.styleOutline` | Outline |
+| `adjust.styleSketch` | Sketch |
+| `adjust.styleBoth` | Both |
+| `adjust.preset` | Preset |
+| `adjust.presetPet` | Pet |
+| `adjust.presetPortrait` | Portrait |
+| `adjust.presetLandscape` | Landscape |
+| `adjust.presetCustom` | Custom |
+| `adjust.printTip` | Tip: thickness 2 or more prints best for crayons. |
+| `adjust.firstHint` | Move Detail to add or remove lines. |
+| `adjust.save` | Save page |
+| `adjust.discard` | Start over |
+| `adjust.discardConfirmTitle` | Start over? |
+| `adjust.discardConfirmText` | Your changes to this page will be lost. |
+| `adjust.discardConfirmYes` | Start over (destructive button; the other button is Cancel) |
+
+Preset buttons set the sliders and style; moving a slider afterwards switches the preset to "Custom" (no preset chip selected). The selected style and preset show a checkmark as well as a tint.
+
+## 5. Working, progress, done
+
+| Key | Kind | Text | Buttons |
+|---|---|---|---|
+| `engine.loading` | status (header chip) | Getting the drawing engine ready… | none |
+| `engine.loadingSlow` | status | Still loading. The first visit downloads about 11 MB. | Cancel |
+| `engine.ready` | live announcement | Drawing engine ready | none |
+| `engine.waiting` | status near Generate | Waiting for the drawing engine… | none |
+| `work.inProgress` | status (indeterminate) | Drawing your page… | Cancel |
+| `work.updating` | status (small, preview dims) | Updating preview… | none |
+| `work.cancelled` | toast | Cancelled | none |
+| `work.done` | live announcement (not visual) | Your page is ready | none |
+| `save.inProgress` | status | Saving… | none |
+| `save.nameLabel` | field label | Name | none |
+| `save.namePlaceholder` | field hint | Untitled page | none |
+| `save.success` | toast | Saved to your library | Open |
+| `save.firstPersist` | toast (first save only, if browser grants it) | Your library is now kept safe on this device. | none |
+
+Notes: "Getting the drawing engine ready" is shown as a small status chip; the picker and library stay usable. Under 1 s the "Drawing your page…" indicator is not shown. `engine.loadingSlow` replaces `engine.loading` after 8 s with a determinate bar if the browser reports download size, otherwise indeterminate.
+
+## 6. Page view, rename, delete, download
+
+| Key | Kind | Text | Buttons |
+|---|---|---|---|
+| `page.renameTitle` | sheet title | Rename page | Save, Cancel |
+| `page.renameError` | inline | Type a name to save. | none |
+| `page.imageAlt` | image alt | Coloring page: {title} | none |
+| `page.downloadStarted` | toast | Downloading {title}.png | none |
+| `delete.undo` | toast | Page deleted | Undo |
+| `delete.undone` | live announcement | Page restored | none |
+
+Single delete never uses an alert. The toast stays 6 s; keyboard focus on it pauses the timer.
+
+## 7. Print
+
+| Key | Text |
+|---|---|
+| `print.button` | Print |
+| `print.title` | Print page |
+| `print.paper` | Paper size |
+| `print.paperA4` | A4 |
+| `print.paperLetter` | Letter |
+| `print.orientation` | Orientation |
+| `print.orientationAuto` | Automatic |
+| `print.orientationPortrait` | Portrait |
+| `print.orientationLandscape` | Landscape |
+| `print.go` | Print |
+| `print.hint` | Only the coloring page prints. |
+| `print.thinWarning` | These lines are thin and may be faint on paper. Thickness 2 or more prints best. |
+| `print.disabled` | Save or open a page to print. |
+| `print.footer` | {title}, made with Line-Art Studio |
+
+`print.go` opens the browser's print dialog. The footer line is small type under the image and is on by default in v1 (see ux-flows §7); there is no setting for it.
+
+## 8. Errors (what happened + the fix)
+
+Each error has one primary button. "Details" is a disclosure under the message for technical text.
+
+| Key | Docs/05 | Kind | Text | Button |
+|---|---|---|---|---|
+| `error.engineLoad` | A | banner | The drawing engine didn't load. Check your connection and try again. | Try again |
+| `error.engineLoadOffline` | A | banner | You're offline, so the drawing engine can't load. Connect and try again. | Try again |
+| `error.engineTimeout` | A | banner | The drawing engine is taking too long to load. Check your connection and try again. | Try again |
+| `error.engineFailed` | C | inline | The drawing engine stopped. Reset it and try again. | Reset engine |
+| `error.timeout` | C | inline | This photo is taking too long. Try a smaller photo or reset the engine. | Reset engine |
+| `error.unsupportedFile` | decode | inline | This file can't be opened here. Choose a JPEG or PNG photo. | Choose photo |
+| `error.photoTooBig` | E | inline | This photo is too large to open. Choose a smaller one. | Choose photo |
+| `error.cameraDenied` | camera | inline | Camera access is off. Allow it in your browser settings, or choose a photo instead. | Choose photo |
+| `error.cameraNone` | camera | inline | No camera found. Choose a photo instead. | Choose photo |
+| `error.cameraInUse` | camera | inline | The camera is busy in another app. Close that app and try again. | Try again |
+| `error.storageFull` | H | inline (near Save) | There's no space left for new pages. Delete old pages or originals to make room. | Manage storage |
+| `error.saveFailed` | K | inline | Your page wasn't saved. Try again. | Try again |
+| `error.dbBlocked` | F | banner | Another tab of Line-Art Studio is using an older version of your library. Close it and this page will continue. | none (continues by itself) |
+| `error.dbUpgradeStuck` | F | banner | Your library can't update yet. Close other Line-Art Studio tabs, then reload. | Reload |
+| `error.dbResetBlocked` | F | inline in dialog | Another tab is still open. Close other Line-Art Studio tabs, then try again. | Try again |
+| `error.versionNewer` | G | banner | Your library was updated by a newer version of the app. Reload to continue. | Reload |
+| `error.dbOpenFailed` | G/I | banner | Your library couldn't open. Reload the page. | Reload |
+| `error.dbClosed` | I | banner | Your library closed unexpectedly. Reload to reconnect. | Reload |
+| `error.downloadFailed` | n/a | inline | The file couldn't be downloaded. Try again. | Try again |
+| `error.importFailed` | n/a | inline | That backup file can't be read. Choose a backup made by Line-Art Studio. | Choose file |
+
+`error.cameraDenied` and `error.cameraNone` appear inside the camera screen with the upload fallback right below; the camera screen never dead-ends.
+
+`error.dbBlocked` has no button because it fixes itself when the other tab closes. A silent 10 s timeout upgrades it to `error.dbUpgradeStuck` with Reload.
+
+"Details" content (shown under the disclosure, English, for support): error name and message as the browser reports them, engine/library version, and the browser name. Never the photo.
+
+## 9. Storage and warnings
+
+| Key | Kind | Text | Button |
+|---|---|---|---|
+| `storage.nearlyFull` | banner (at about 80 % used) | Your device is almost out of space for pages. Delete old pages to keep saving. | Manage storage |
+| `storage.title` | sheet title | Storage | Done |
+| `storage.usage` | text | Using {used} of {total} on this device. | none |
+| `storage.originals` | row | Original photos: {size} | none |
+| `storage.deleteOriginals` | button | Delete original photos | none |
+| `storage.originalsDeleted` | toast | Original photos deleted | Undo is not offered |
+| `storage.originalsConfirmTitle` | alert title | Delete original photos? | none |
+| `storage.originalsConfirmText` | alert text | Your coloring pages stay. Only the photos they came from are removed. | Delete original photos, Cancel |
+| `info.privateWindow` | banner | Pages saved in a private window are deleted when you close it. Export them to keep a copy. | Export |
+| `info.safari7day` | help text only (Help page, not a banner) | Some browsers delete a site's saved data after a week without use. Download pages you want to keep. | none |
+| `offline.banner` | banner | You're offline. Your library still works. | none |
+| `offline.back` | live announcement | Back online | none |
+
+Export wording: `export.button` Export library, `export.working` Preparing your download…, `export.done` Download ready. Export is built by Ledger via Atlas; if it ships late, `info.privateWindow` falls back to "Download PNG on each page" and the button label becomes "Open library".
+
+## 10. Help and Reset app data
+
+Help opens as a sheet from the header (`nav.help`), one sheet at a time, closed with Done or Esc.
+
+| Key | Text |
+|---|---|
+| `help.title` | Help |
+| `help.howLink` | How it works |
+| `help.resourcesLink` | Resources |
+| `help.done` | Done |
+| `help.storageRow` | Storage |
+| `help.troubleHeading` | Trouble? |
+| `help.troubleEngine` | Drawing engine stuck? Reset it. |
+| `help.resetEngine` | Reset engine |
+| `help.engineReset` | Drawing engine reset (toast) |
+| `help.reload` | Reload library |
+| `help.dangerHeading` | Reset app data |
+| `help.resetExplain` | Deletes every saved page and photo from this device and returns the app to how it was on day one. |
+| `help.reset` | Reset app data |
+
+Reset confirmation alert (destructive, uncommon, irreversible, so an alert is right):
+
+| Key | Text |
+|---|---|
+| `reset.title` | Reset app data? |
+| `reset.text` | This deletes your whole library and all settings from this device. You can't undo this. Photos and pages are not stored anywhere else. |
+| `reset.tip` | Tip: download pages you want to keep first. |
+| `reset.confirm` | Reset app data |
+| `reset.cancel` | Cancel |
+| `reset.working` | Resetting… |
+| `reset.blocked` | Another tab is still open. Close other Line-Art Studio tabs, then try again. |
+| `reset.done` | App data reset. Your library is empty. |
+
+Buttons: destructive "Reset app data" (destructive style, never the default focus), "Cancel" (default focus). If the database delete is blocked by another tab, the dialog stays open, shows `reset.blocked` inline, and the primary button becomes "Try again". Esc cancels. After success: toast `reset.done`, focus moves to the empty library heading.
+
+## 11. "How it works" page (public/how-it-works.html)
+
+Document title: "How it works - Line-Art Studio". Heading order: one h1, h2 per section. Top: link `nav.backToApp`. Plain words first; the technical name follows in brackets.
+
+**h1:** How it works
+
+**Intro:** Line-Art Studio turns a photo into a black-and-white page you can print and color. It all happens inside your browser. Your photos never leave your device.
+
+**h2: Your photo stays with you**
+Nothing is uploaded. There is no account, no server that receives your pictures, and no key to sign in with. When you choose a photo or take one with your camera, it is opened in this page and nowhere else. The site only sends you the app itself, once.
+
+**h2: Step 1. Choose or take a photo**
+Pick a photo from your device, drop one onto the page, or use your camera. A pet, a portrait or a landscape works well. A photo with a clear subject makes the best coloring page.
+
+**h2: Step 2. Draw the lines**
+The app finds the edges in your photo and draws them as black lines on white paper. Detail changes how many lines appear. Line thickness changes how bold they are. Pet, Portrait and Landscape presets give you a good place to start.
+
+**h2: The drawing engine (OpenCV.js)**
+The line drawing is done by OpenCV, a well-known free library for working with images. The browser version is called OpenCV.js. It is a large file, about 11 MB, so the first visit takes a little longer. After that your browser keeps a copy.
+
+**h2: Why it is fast (WebAssembly)**
+OpenCV was written in a language that browsers don't run directly. WebAssembly lets the browser run that code at close to native speed, safely, inside the page.
+
+**h2: Why the page never freezes (Web Worker)**
+Drawing the lines is heavy work. A Web Worker is a helper that does it in the background, so you can keep scrolling, renaming and browsing while a page is being drawn. If it gets stuck, Cancel or Reset engine starts a fresh helper.
+
+**h2: Where your pages are kept (IndexedDB)**
+Saved pages live in IndexedDB, a small database built into your browser. It keeps your library after you close the tab or restart your computer. It is stored only on this device and in this browser, so another browser or computer won't see it.
+
+**h2: Keep a copy of pages you love**
+Browsers can clear saved data if you clear your history, use a private window, or run low on space. Download a page as a PNG, or export your library, to keep a copy.
+
+**h2: Printing**
+Choose Print, pick A4 or Letter, and only the coloring page prints. Lines at thickness 2 or more are easier for crayons.
+
+**Footer links:** Resources (`nav.resources`), Back to Line-Art Studio (`nav.backToApp`).
+
+## 12. "Resources" page (public/resources.html)
+
+Document title: "Resources - Line-Art Studio". Top: link `nav.backToApp`. Each link text is descriptive (no "click here"), each opens in the same tab; external links add the visually hidden text " (opens another site)" and rel="noopener". URL provenance: ✅ = appears in the repo's docs or knowledge notes; ❓ = standard page of the official site, composed from the site's URL pattern and not opened by Wren, so Vera should check them with the link check before release.
+
+**h1:** Resources
+**Intro:** The tools and guides this app is built on.
+
+**h2: OpenCV.js (the drawing engine)**
+- OpenCV.js tutorials, start here ❓: https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html. All the official OpenCV.js tutorials in one place.
+- Using OpenCV.js ✅: https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html. How to load OpenCV.js on a web page.
+- opencv.js 4.13.0 download ✅: https://docs.opencv.org/4.13.0/opencv.js. The single file this app uses (about 11 MB).
+- Basic operations (images and memory) ✅: https://docs.opencv.org/4.13.0/de/d06/tutorial_js_basic_ops.html. Why every image must be freed after use.
+- Canny edge detection ✅: https://docs.opencv.org/4.13.0/d7/de1/tutorial_js_canny.html. How outlines are found.
+- Image thresholding ✅: https://docs.opencv.org/4.13.0/d7/dd0/tutorial_js_thresholding.html. How the sketch style is made.
+- OpenCV on GitHub ✅: https://github.com/opencv/opencv. The source code of OpenCV.
+
+**h2: WebAssembly**
+- WebAssembly home page ✅: https://webassembly.org/. What WebAssembly is and who builds it.
+- WebAssembly concepts (MDN) ✅: https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Concepts. A plain explanation of the main ideas.
+- Loading and running WebAssembly (MDN) ✅: https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Loading_and_running. How browsers start a WebAssembly module.
+- Emscripten, the tool that compiled OpenCV ✅: https://emscripten.org/docs/api_reference/module.html#Module.onRuntimeInitialized. How the engine tells the page it is ready.
+
+**h2: Web Workers**
+- Using Web Workers (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers. Background helpers that keep the page responsive.
+- Transferable objects (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects. How big images move to the worker without copying.
+- OffscreenCanvas (MDN) ❓: https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas. Drawing images away from the page.
+- OffscreenCanvas convertToBlob (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas/convertToBlob. How a finished page becomes a PNG file.
+
+**h2: Saving pages in your browser**
+- IndexedDB API (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API. The built-in database that keeps your library.
+- Using IndexedDB (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB. A step-by-step guide.
+- Storage quotas and eviction (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria. How much a site can save, and when browsers clear it.
+- View and change IndexedDB data in Chrome DevTools ✅: https://developer.chrome.com/docs/devtools/storage/indexeddb. How to look inside your library, or clear it.
+
+**h2: Photos and camera**
+- getUserMedia (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia. How a page asks to use your camera.
+- File input (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/file. How choosing a photo works.
+- Secure contexts (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts. Why the camera needs a secure (https) page.
+- createImageBitmap (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap. How photos are opened quickly.
+
+**h2: Printing**
+- The @page rule (MDN) ✅: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@page. How paper size and margins are set.
+
+**h2: Hosting on Netlify**
+- Netlify headers ✅: https://docs.netlify.com/manage/routing/headers/. How the site sets its response headers.
+- Netlify file-based configuration ✅: https://docs.netlify.com/build/configure-builds/file-based-configuration/. The netlify.toml file.
+- Netlify caching overview ✅: https://docs.netlify.com/build/caching/caching-overview/. Why the engine is downloaded only once.
+- Netlify deploy overview ✅: https://docs.netlify.com/deploy/deploy-overview/. How the site is published.
+- Netlify Content Security Policy ✅: https://docs.netlify.com/manage/security/content-security-policy/. How the site restricts what code can run.
+
+**h2: Design and accessibility**
+- Apple Human Interface Guidelines ✅: https://developer.apple.com/design/human-interface-guidelines. The design principles that shaped the app (a style influence; this app uses no Apple images or symbols).
+- Web Content Accessibility Guidelines 2.2 ❓: https://www.w3.org/TR/WCAG22/. The contrast and keyboard rules the app aims to meet.
+
+**h2: This project**
+- Line-Art Studio on GitHub ✅ (given in the v1 brief): https://github.com/elisathrs/photo-to-line-art-studio. The source code and the research notes.
+- Research notes in the repository ❓: https://github.com/elisathrs/photo-to-line-art-studio/blob/main/docs/README.md. How the engine, worker, storage and deploy were tested. Link path assumes the default branch is main.
+
+**Footer links:** How it works (`nav.howItWorks`), Back to Line-Art Studio (`nav.backToApp`).
+
+## 13. Alt text and accessible names (collected)
+
+| Where | Text |
+|---|---|
+| Library card image | Coloring page: {title} |
+| Library card link | Coloring page: {title}, {date} |
+| Preview | Preview of your coloring page |
+| Original (compare) | Your original photo |
+| Camera video | Live camera view |
+| Detail slider | Detail (value text "Detail 6 of 10") |
+| Thickness slider | Line thickness (value text "Line thickness 3 of 5") |
+| Progress | Drawing your page |
+| Icon-only buttons | Always carry an `aria-label` equal to the matching label above (Take photo, Close camera, More actions for {title}) |
+| Toast region | `role="status"` (polite); Undo is a real button |
+| Blocking banners | `role="alert"` only for errors the user must act on (error.engineLoad, error.storageFull); other banners use `role="status"` |
