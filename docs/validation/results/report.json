@@ -1,13 +1,13 @@
 {
  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.36 Safari/537.36",
  "main": {
-  "started": 10.099999999627471,
-  "scriptLoadMs": 168,
+  "started": 11.5,
+  "scriptLoadMs": 174.79999999981374,
   "atLoad": {
    "hasBuildInfo": false,
    "isPromise": false
   },
-  "readyMs": 359.90000000037253,
+  "readyMs": 392.79999999981374,
   "imreadType": true,
   "cols": 512,
   "rows": 512,
@@ -18,12 +18,12 @@
   ],
   "done": true
  },
- "engineReadyMs": 406,
+ "engineReadyMs": 407,
  "runs": [
   {
    "image": "baboon",
    "preset": "pet",
-   "ms": 272,
+   "ms": 275,
    "reported": [
     512,
     512
@@ -38,7 +38,7 @@
   {
    "image": "baboon",
    "preset": "portrait",
-   "ms": 95,
+   "ms": 92,
    "reported": [
     512,
     512
@@ -53,7 +53,7 @@
   {
    "image": "baboon",
    "preset": "landscape",
-   "ms": 87,
+   "ms": 80,
    "reported": [
     512,
     512
@@ -68,7 +68,7 @@
   {
    "image": "messi5",
    "preset": "pet",
-   "ms": 56,
+   "ms": 77,
    "reported": [
     548,
     342
@@ -83,7 +83,7 @@
   {
    "image": "messi5",
    "preset": "portrait",
-   "ms": 56,
+   "ms": 57,
    "reported": [
     548,
     342
@@ -98,7 +98,7 @@
   {
    "image": "messi5",
    "preset": "landscape",
-   "ms": 79,
+   "ms": 57,
    "reported": [
     548,
     342
@@ -113,7 +113,7 @@
   {
    "image": "home",
    "preset": "pet",
-   "ms": 55,
+   "ms": 56,
    "reported": [
     512,
     384
@@ -143,7 +143,7 @@
   {
    "image": "home",
    "preset": "landscape",
-   "ms": 54,
+   "ms": 57,
    "reported": [
     512,
     384
@@ -158,7 +158,7 @@
   {
    "image": "building",
    "preset": "pet",
-   "ms": 185,
+   "ms": 164,
    "reported": [
     868,
     600
@@ -173,7 +173,7 @@
   {
    "image": "building",
    "preset": "portrait",
-   "ms": 168,
+   "ms": 155,
    "reported": [
     868,
     600
@@ -188,7 +188,7 @@
   {
    "image": "building",
    "preset": "landscape",
-   "ms": 140,
+   "ms": 162,
    "reported": [
     868,
     600
@@ -203,7 +203,7 @@
   {
    "image": "fruits",
    "preset": "pet",
-   "ms": 84,
+   "ms": 80,
    "reported": [
     512,
     480
@@ -218,7 +218,7 @@
   {
    "image": "fruits",
    "preset": "portrait",
-   "ms": 99,
+   "ms": 83,
    "reported": [
     512,
     480
@@ -233,7 +233,7 @@
   {
    "image": "fruits",
    "preset": "landscape",
-   "ms": 89,
+   "ms": 70,
    "reported": [
     512,
     480
@@ -343,7 +343,7 @@
  "large": [
   {
    "maxSide": 2000,
-   "ms": 309,
+   "ms": 379,
    "w": 2000,
    "h": 1500,
    "inkPct": 13.67,
@@ -353,7 +353,7 @@
   },
   {
    "maxSide": 4000,
-   "ms": 421,
+   "ms": 410,
    "w": 4000,
    "h": 3000,
    "inkPct": 13.71,
@@ -378,7 +378,7 @@
  },
  "afterRestart": {
   "ok": true,
-  "readyAgainMs": 715,
+  "readyAgainMs": 650,
   "w": 512,
   "h": 512,
   "inkPct": 15.46,
@@ -388,13 +388,13 @@
  },
  "probe": {
   "afterImport": {
-   "ms": 227.40000000037253,
+   "ms": 311,
    "isPromise": false,
    "hasMat": false,
    "hasThen": true,
    "hasOnRuntimeInitialized": true
   },
-  "readyMs": 427.70000000018626,
+  "readyMs": 481.8999999994412,
   "build": " | General configuration for OpenCV 4.13.0 ===================================== |   Version control:               4.13.0",
   "hasExceptionFromPtr": "function",
   "hasMatFromImageData": "function",

@@ -107,6 +107,17 @@ await run(async (browser) => {
     check('blocked reset: confirm button now reads button.tryAgain and is enabled', st.confirm === await copy(a, 'button.tryAgain') && !st.confirmDisabled, st.confirm);
     check('blocked reset: keyboard focus is on the "Try again" button (#alert-confirm), not <body>', st.active === 'alert-confirm', 'document.activeElement = ' + st.active);
     check('blocked reset: nothing deleted yet (card still in the library behind the dialog)', (await cards(a).count()) === 1);
+    // Try again while the reset is queued: must only re-announce the status, never start a second delete
+    await a.evaluate(() => { window.__delCalls = 0; const orig = indexedDB.deleteDatabase.bind(indexedDB); indexedDB.deleteDatabase = function (...args) { window.__delCalls++; return orig(...args); }; });
+    await a.click('#alert-confirm'); await a.waitForTimeout(600);
+    const again = await a.evaluate(() => ({ calls: window.__delCalls, active: document.activeElement.id || document.activeElement.tagName, cancelDisabled: document.querySelector('#alert-cancel').disabled,
+      open: document.querySelector('#dlg-alert').open, text: document.querySelector('#alert-status').textContent, confirmDisabled: document.querySelector('#alert-confirm').disabled }));
+    check('queued reset + Try again: no second deleteDatabase call', again.calls === 0, 'deleteDatabase calls = ' + again.calls);
+    check('queued reset + Try again: focus stays on #alert-confirm', again.active === 'alert-confirm', again.active);
+    check('queued reset + Try again: Cancel stays disabled and the status is re-announced (blocked + queued text)', again.cancelDisabled === true && again.text.includes(blocked) && again.text.includes(queued) && again.open && !again.confirmDisabled, JSON.stringify(again));
+    await a.keyboard.press('Escape'); await a.waitForTimeout(300);
+    check('queued reset + Try again: Esc still ignored (dialog stays open)', await a.evaluate(() => document.querySelector('#dlg-alert').open));
+    check('queued reset + Try again: nothing deleted yet', (await cards(a).count()) === 1);
     await b.evaluate(() => window.__hold.close());
     await a.waitForFunction(() => document.querySelectorAll('[data-testid=library-card]').length === 0 && !document.querySelector('#dlg-alert').open, null, { timeout: 20000 });
     check('blocked reset: finishes by itself when the other tab closes (dialog closed, library empty)', await a.locator(TID('choose-photo')).isVisible());

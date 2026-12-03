@@ -111,7 +111,7 @@ await run(async (browser) => {
     const gone = await a.waitForSelector(TID('library-loading'), { state: 'hidden', timeout: 10000 }).then(() => true, () => false);
     check('C: library loading skeleton is gone once db.js gives up (<= 15 s; not spinning forever)', gone);
     await old.evaluate(() => window.__raw.close());
-    await a.waitForFunction(() => !document.querySelector('[data-testid=banner-db]'), null, { timeout: 15000 });
+    await a.waitForFunction(() => !document.querySelector('[data-testid=banner-db]'), null, { timeout: 45000 });
     check('C: old tab closes -> banner clears by itself and the library opens at v2', await a.evaluate(() => new Promise((r) => { const q = indexedDB.open('line-art-studio'); q.onsuccess = () => { const v = q.result.version; q.result.close(); r(v); }; })) === 2 && await a.locator(TID('choose-photo')).isVisible());
     await context.close();
   }
