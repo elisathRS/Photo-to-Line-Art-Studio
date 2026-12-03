@@ -1,6 +1,6 @@
 # 4. Deploying on Netlify: serving `opencv.js` and Wasm as a static site
 
-> **Status (2026-12-02, Wave 1).** `netlify.toml` and `scripts/serve-local.py` are written and checked locally (§4.5). **No Netlify site is connected in this environment, and no deploy has run.** Every Netlify-side ❓ below stays open until the first Deploy Preview is checked with the commands in §4.6. Results are recorded there, not assumed.
+> **Status (2026-12-03).** `netlify.toml` and `scripts/serve-local.py` are checked locally against the real app in Chromium (§4.5). The CSP was tightened after review (no `blob:` where the app does not need it). **No Netlify site is connected in this environment, and no deploy has run.** Every Netlify-side ❓ below stays open until the first Deploy Preview is checked with the commands in §4.6. Results are recorded there, not assumed.
 >
 > **Verification status.** Every Netlify statement was checked against the official Netlify documentation, read from the Markdown versions Netlify publishes (append `.md` to any docs.netlify.com URL). Each statement carries one of these tags:
 >
@@ -76,7 +76,7 @@ One `[[headers]]` table per rule. The rules, in file order:
 | 4 | `/`, `/*.html`, `/js/*`, `/css/*`, `/cv-worker.js` | `Cache-Control: public, max-age=0, must-revalidate` | App code revalidates on each load (§4.3) |
 | 5 | `/icons/*` | `Cache-Control: public, max-age=86400` | Icons change rarely: one day, no `immutable` |
 
-**Rule overlap.** No two rules set the same header on the same path. Checked 🧪 with a script over ten sample paths (0 conflicts across 9 rules). So the unverified question of how Netlify merges two matching rules never comes up. Keep it that way. If you add a rule that overlaps, rerun the check.
+**Rule overlap.** No two rules set the same header on the same path. Checked 🧪 with a script over ten sample paths (0 conflicts across 9 rules). ❓ **Unverified:** how Netlify merges two matching `[[headers]]` rules that set the same header. The [Custom headers](https://docs.netlify.com/manage/routing/headers/) page is reported as silent on this in the knowledge notes (`knowledge/netlify-release-engineer/docs/02-custom-headers.md`); not re-read in this run. Because no overlap exists, this does not affect the current config. Keep it that way. If you add an overlapping rule, verify the merged response with `curl -sI` on a Deploy Preview before merging.
 
 **Wildcards.** `*` matches any characters. The docs say it works "at any place inside of a path segment" ✅. Whether `/*.html` also matches nested paths such as `/a/b.html` is ❓ unverified. The app only has top-level pages, so it doesn't matter yet.
 
@@ -91,8 +91,8 @@ One `[[headers]]` table per rule. The rules, in file order:
 Set on `/*`:
 
 ```
-default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:;
-media-src 'self' blob:; style-src 'self'; connect-src 'self' data: blob:; object-src 'none';
+default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self'; img-src 'self' blob: data:;
+media-src 'self'; style-src 'self'; connect-src 'self' data:; object-src 'none';
 base-uri 'self'; frame-ancestors 'none'
 ```
 
@@ -100,18 +100,20 @@ base-uri 'self'; frame-ancestors 'none'
 |---|---|---|
 | `script-src` | `'self' 'unsafe-eval'` | 🧪 opencv.js 4.13.0 needs `'unsafe-eval'`. Its Emscripten/Embind glue compiles generated JS at runtime. Tested in Chromium 158, `<meta>` CSP: `'self'` → `EvalError`, the engine never loads; `'self' 'unsafe-eval'` → loads and runs. |
 | `script-src` (no `'wasm-unsafe-eval'`) | — | 🧪 `'self' 'wasm-unsafe-eval'` alone also fails with `EvalError`. `'unsafe-eval'` already allows Wasm compilation, so the extra token adds nothing. Not added. |
-| `worker-src` | `'self' blob:` | Worker is `cv-worker.js` from our origin. `blob:` covers a worker created from an object URL, if one is used. ❓ Whether the app needs `blob:` here is not tested. |
-| `img-src` | `'self' blob: data:` | Object-URL thumbnails (`blob:`) and inline icons (`data:`). |
-| `media-src` | `'self' blob:` | Video and images from the camera path. ❓ `mediastream:` is not included. `getUserMedia` uses `srcObject`, which the CSP is not expected to block. Vera's browser run decides it. |
-| `style-src` | `'self'` | Per spec: **no** `'unsafe-inline'`. ⚠️ Inline `style="…"` attributes in HTML are blocked. Styles set from JS (`el.style.x = …`) are not. The knowledge notes allow `'unsafe-inline'`; it is left out here by decision. Vera's browser run must catch any violation. |
-| `connect-src` | `'self' data: blob:` | `data:` is needed by the single-file build, which `fetch()`es its embedded Wasm from a data URL (🧪 tested: without `data:` Chromium reports a violation). `blob:` lets the app read object URLs. Nothing else is allowed, so **photos cannot leave the device**. |
+| `worker-src` | `'self'` | 🧪 The only Worker is `new Worker('/cv-worker.js')` (`public/js/engine.js`), a same-origin classic worker. No worker is created from an object URL, so `blob:` was removed (2026-12-03). The local browser run created the worker with no CSP violation. A test-only blob worker in `spec 03` is blocked by this change (§4.5). |
+| `img-src` | `'self' blob: data:` | `blob:` is needed: `URL.createObjectURL` feeds `<img>` `src` for thumbnails, the preview, the saved page and print (`public/js/app.js`). 🧪 The browser run shows no violation with it. ⚠️ `data:` is kept, but no `data:` image URL exists in `public/` (grep, 2026-12-03). It may be dropped; not tested. |
+| `media-src` | `'self'` | 🧪 The camera uses `srcObject` (a MediaStream), not a URL, and no `<video>` or `<audio>` has a `blob:` source. The camera flow (fake device, 1920 px frames) ran with no violation, so `blob:` and `mediastream:` were both removed. |
+| `style-src` | `'self'` | Per spec: **no** `'unsafe-inline'`. 🧪 `public/` has no `style="…"` attributes (grep, 2026-12-03), and the browser run shows no style violation. Styles set from JS (`el.style.x = …`) are not blocked. |
+| `connect-src` | `'self' data:` | 🧪 `data:` is needed by the single-file build, which fetches its embedded Wasm from a data URL. Measured with `connect-src 'self'` (no `data:`): the worker logged 3 `connect-src` violations for the `data:application/octet-stream;base64,…` URL, and the flow still passed through the fallback (`data-state=ready`, save, camera, download). The app makes no `fetch()` or XHR to `blob:` URLs, so `blob:` was removed. Nothing else is allowed, so **photos cannot leave the device**. |
 | `object-src` | `'none'` | No plugins. |
 | `base-uri` | `'self'` | Blocks `<base>` injection. |
 | `frame-ancestors` | `'none'` | Nobody may frame the app (clickjacking). |
 
-❓ **Unverified:** the full policy above has not been loaded in a browser. Only the `script-src` variants in the table were tested. The full run is Vera's gate (regression-gate step 2) on a Deploy Preview.
+🧪 **Full policy, local run (2026-12-03).** The policy above was served by `scripts/serve-local.py` and the real app was run in Chromium: upload, preview, save, reopen, reload, camera (fake device), shutter, use photo, and download PNG, with CSP violations collected from the page and its worker. Result: **0 violations**. Evidence in §4.5.
 
-⚠️ **Open question for Atlas and Vera:** `connect-src` allows `blob:` but the knowledge notes allow only `'self' data:`. `blob:` here is by decision (in-page reads of object URLs), not required by a test. If the app never fetches a `blob:` URL, drop it.
+❓ **Still unverified on Netlify:** the same policy on a Deploy Preview (Vera's gate, regression-gate step 2). The local server is a stand-in for the headers, not Netlify.
+
+Resolved from the earlier open question: `blob:` in `connect-src` was not needed (no `fetch()` of object URLs in the app), so it was removed. Checked with the knowledge-folder TOML check `01-netlify-toml.test.py` against this `netlify.toml`: 12 of 12 PASS (was 11 of 12 with `blob:`) 🧪.
 
 ### Other headers
 
@@ -199,7 +201,21 @@ Every response, including the 404s, carries `Content-Security-Policy`, `X-Conten
 
 **Real engine, local (🧪).** `python3 -I scripts/serve-local.py --port 8897`, then `curl -sI` and `curl -s | sha256sum` on the real `public/vendor/opencv-4.13.0/opencv.js` (present in the tree at this time, 10,964,323 bytes). Result: `200`, `cache-control: public, max-age=31536000, immutable`, `content-type: application/javascript`, full CSP present, SHA-256 `63366510248adf3a7eddf3e793dd825404efb7df3749f4d6f8557c7fa4ca8aa0` (matches). `/` returned 404 because `public/index.html` does not exist yet (Loom).
 
-The knowledge-folder check `01-netlify-toml.test.py`, run against this `netlify.toml`, gives 11 PASS and **1 FAIL** (🧪, output at `/tmp/claude-0/-home-user-Photo-to-Line-Art-Studio/bb142743-6c7a-5c62-b325-2c2b073d2dfd/scratchpad/results/knowledge-toml-check.txt`). The failing check is "connect-src is only `'self'` + `data:`": this config adds `blob:` by decision (§4.2 CSP). The check is kept, not edited.
+**Real app, local (🧪, 2026-12-03).** `python3 scripts/serve-local.py --port 8773`, then a Playwright script in Chromium with `--use-fake-ui-for-media-stream` and `--use-fake-device-for-media-stream`, on `tests/fixtures/sample-pet.jpg`. Two browser contexts: (A) upload → preview → save → open from the toast → download PNG → reload (page still in library); (B) a fresh context with an empty library, because "Use camera" is shown only on the empty library view → camera → shutter → use photo → preview → save → open → download PNG. All 15 steps PASS (7 in context A, 8 in context B). Downloads: 55,931 bytes (`sample-pet.png`) and 47,607 bytes (camera).
+
+- **CSP violations, page and worker: 0** (raw CDP `Log.entryAdded`, `source: security`). Playwright's `console` event does not forward CSP messages from a dedicated worker (its worker sessions take only `Runtime.consoleAPICalled` and exceptions), so a Playwright-only capture would have missed them. Use CDP for this check.
+- **Negative control, `connect-src 'self'` without `data:`** (scratch copy of the config, served on port 8774): the worker logged 3 `connect-src` violations for the embedded Wasm, and every step still passed through the fallback path.
+- **Headers, `curl -sI`** on 11 paths (scratch output `…/scratchpad/harbor/curl-I-8773.txt`): HTML, JS, CSS, icons, manifest and `opencv.js` each return 200 with the full header set; the two 404s return plain text with the full header set. `opencv.js`: `Content-Length: 10964323`, `Cache-Control: public, max-age=31536000, immutable`, SHA-256 `63366510248adf3a7eddf3e793dd825404efb7df3749f4d6f8557c7fa4ca8aa0` (match).
+- **App test suite against the headers server (`APP_URL=http://127.0.0.1:8773 node tests/run-all.mjs`, 2026-12-03): PASS 40, FAIL 2, NOT RUN 14.** Both FAILs are test-harness CSP conflicts, not app failures, and both are Vera's files:
+  - `03-binary-ink`: the spec creates its worker from a `blob:` URL (`new Worker(URL.createObjectURL(…))`). The app's CSP now correctly blocks it (`worker-src 'self'`). Checked: the same spec passes on a scratch server whose `worker-src` is `'self' blob:` (8 of 8 checks PASS). The app itself uses only the same-origin `/cv-worker.js`.
+  - `09-a11y-axe`: `page.addScriptTag` injects axe as an inline script, which `script-src 'self' 'unsafe-eval'` blocks. This CSP was already in place before this change.
+  - Fix for Vera, not applied here: run these two module-level specs in a context with `bypassCSP: true`, or serve axe and the worker as same-origin files. Keep the app-level specs on the real CSP.
+  - Skipped (NOT RUN): the skeleton specs (01, 02, 07, 08 and parts of 04, 05, 06) that Vera has not written yet.
+- Evidence files (scratchpad): `…/scratchpad/harbor/e2e-final-csp-cdp.json`, `…/scratchpad/harbor/e2e-no-data-connect-cdp.json`, `…/scratchpad/harbor/knowledge-toml-check.txt`.
+
+The knowledge-folder check `01-netlify-toml.test.py`, run against this `netlify.toml` (from a scratch copy), now gives **12 of 12 PASS** (🧪, `…/scratchpad/harbor/knowledge-toml-check.txt`). It gave 11 of 12 before the `blob:` removal. The check is kept, not edited.
+
+Not run here: the `serve-local.py` ETag and compression gaps still apply, and the Netlify side is untested (§4.6).
 
 ## 4.6 Post-deploy verification (turns the ❓ items into facts)
 
@@ -243,12 +259,15 @@ Then run the Playwright smoke test against the Deploy Preview URL (engine ready,
 | No SPA catch-all redirect; a forced `200!` would hide missing files | ✅ Netlify docs (shadowing) |
 | 54,000 files per directory; 25,000 files per ZIP; API deploy rate limits | ✅ Netlify docs |
 | Free automatic HTTPS | ✅ Netlify docs |
-| `netlify.toml` parses; publish = `public`; no build command; headers as in §4.2 | 🧪 knowledge TOML check (11/12 PASS; the 1 FAIL is the `blob:` decision) |
+| `netlify.toml` parses; publish = `public`; no build command; headers as in §4.2 | 🧪 knowledge TOML check (12/12 PASS, 2026-12-03) |
 | Headers and status codes from `scripts/serve-local.py` match §4.2 | 🧪 `curl -I` against the local server, output at scratchpad `results/curl-I-local.txt` |
 | No two header rules set the same header on the same path | 🧪 script over 10 sample paths, 0 conflicts |
 | opencv.js 4.13.0 = 10,964,323 bytes, single file, no SharedArrayBuffer, gzip -9 = 3,543,358 bytes | 📏 Measured |
 | CSP needs `'unsafe-eval'`; `'wasm-unsafe-eval'` alone fails | 🧪 Tested (Chromium, `script-src` only) |
-| The full CSP in §4.2 loads the app with no violations | ❓ Not tested (Vera's gate on a Deploy Preview) |
+| The full CSP in §4.2 loads the app with no violations, local server | 🧪 Chromium, upload→save→camera→download, 0 page or worker violations (CDP, 2026-12-03) |
+| The full CSP in §4.2 on Netlify | ❓ Not tested (Vera's gate on a Deploy Preview) |
+| `data:` in `connect-src` is required (embedded Wasm) | 🧪 Without it: 3 worker violations, flow still passes via fallback |
+| Overlapping `[[headers]]` rules merge in a defined order | ❓ Unverified (the config has no overlap) |
 | No COOP/COEP needed | 📏 + 🧪 |
 | Recommended ≤ 10 MB per file (opencv.js is 10.96 MB) | 💬 Forum only (Netlify staff, 2025) |
 | Automatic Brotli/gzip for JS | 💬 Forum only; consistent with docs (Content-Encoding is platform-controlled) |

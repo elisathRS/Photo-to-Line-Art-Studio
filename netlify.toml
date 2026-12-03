@@ -1,7 +1,8 @@
 # Netlify configuration for Photo-to-Line-Art Studio (owner: Harbor, docs/04).
 # Static site: no build step, no functions, no redirects, no environment variables.
 # Header rules are the same for production and Deploy Previews (Netlify headers are not context-specific).
-# Rules never set the same header on the same path, so precedence between rules never matters.
+# Rules never set the same header on the same path. Keep it that way: how Netlify merges overlapping rules is
+# unverified (docs/04 §4.2, "Rule overlap").
 
 [build]
   publish = "public"
@@ -11,12 +12,15 @@
 #    script-src 'unsafe-eval': opencv.js 4.13.0 compiles generated JS at runtime (EvalError without it).
 #    'wasm-unsafe-eval' is not added: 'unsafe-eval' already allows Wasm compilation, and the
 #    tested failing case was 'self' + 'wasm-unsafe-eval' without 'unsafe-eval' (docs/04 §4.2).
-#    connect-src data: is for the single-file build's embedded Wasm; blob: is for in-page reads of object URLs.
-#    Nothing may connect to another origin: photos never leave the device.
+#    connect-src data: is for the single-file build's embedded Wasm: without it the worker logs a
+#    connect-src violation and takes a fallback path (measured, docs/04 §4.2).
+#    img-src blob: is for object-URL previews (URL.createObjectURL on <img>). The Worker is the same-origin
+#    /cv-worker.js, so worker-src needs no blob:. The camera uses srcObject (a MediaStream), so media-src
+#    needs no blob:. Nothing connects to another origin: photos never leave the device.
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self' blob:; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self'; style-src 'self'; connect-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
     Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
