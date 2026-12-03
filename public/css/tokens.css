@@ -134,6 +134,11 @@
   --dialog-max: 420px;               /* alert, Save, Rename, Print: width: min(var(--dialog-max), 100vw - 2*space-4) */
   --dialog-max-wide: 520px;          /* Help / Storage sheet */
   --toast-max: 480px;
+  --camera-max: 720px;               /* camera column (Wave 4: replaces raw 720px in styles.css) */
+  --menu-min-width: 200px;           /* popover menu */
+  --preview-min-height: 240px;       /* preview area floor on short phones */
+  --dock-max-height: 45dvh;          /* docked phone panel cap; body scrolls inside */
+  --work-indicator-width: 22rem;     /* Generating capsule max width */
   --sheet-max-height: 70vh;          /* modal Help sheet */
   --grabber-width: 36px;
   --grabber-height: 5px;
@@ -179,8 +184,10 @@
 
   /* ---------- layers ---------- */
   --z-content: 0;
-  --z-chrome: 10;
-  --z-sheet: 20;
+  /* chrome (sticky header, which owns the header menu) sits ABOVE the docked/sticky panels so a menu
+     that drops from the header is never painted behind the right-hand panel at >= 900px (Wave 4 review). */
+  --z-sheet: 10;
+  --z-chrome: 20;
   --z-toast: 30;
   --z-overlay: 40;
 }

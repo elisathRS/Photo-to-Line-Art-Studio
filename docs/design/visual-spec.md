@@ -387,6 +387,10 @@ Toast position: `bottom: var(--toast-bottom)` (includes safe area and `--dock-he
 
 **Library:** no filter or sort in v1 (Wren). Section 10 updated.
 
+## 10d. Wave 4: peer review of Loom's build (2026-12-03)
+
+Tokens changed (Sable): `--z-chrome` is now 20 and `--z-sheet` 10 (header and its menu sit above docked and sticky panels); new `--camera-max`, `--menu-min-width`, `--preview-min-height`, `--dock-max-height`, `--work-indicator-width` replace raw values in styles.css. Full-width sticky bars (header) should use `--shadow-1`, not `--shadow-2`: the 24 px shadow reads as a grey band over the paper. This supersedes the Shadow column for "Header / toolbar" in section 3 when the header is full width. All ❓ not re-rendered after the token change.
+
 ## 11. Hand-off checklist for Loom
 
 1. Link `/css/tokens.css` before `styles.css`; set `<meta name="color-scheme" content="light dark">` and `theme-color` for both schemes.
