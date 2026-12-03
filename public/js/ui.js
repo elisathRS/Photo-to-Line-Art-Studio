@@ -45,6 +45,7 @@ export function announce(text) {
 
 const toastQueue = [];
 let currentToast = null;
+let toastSeq = 0;
 
 function cssMs(name, fallback) {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -56,7 +57,7 @@ function cssMs(name, fallback) {
 /**
  * Queue a toast. One shows at a time. 4 s (6 s with an action); hover or focus pauses; leaving restarts at full length.
  * @param {string} text
- * @param {{action?:string, onAction?:Function, onEnd?:(reason:'timeout'|'action'|'replaced'|'dismissed')=>void, tone?:'success'|'info'|'error', describedBy?:string}} [opts]
+ * @param {{action?:string, onAction?:Function, onEnd?:(reason:'timeout'|'action'|'replaced'|'dismissed')=>void, tone?:'success'|'info'|'error', description?:string}} [opts]
  */
 export function toast(text, opts = {}) {
   const item = { text, opts, ctx: null };
@@ -86,10 +87,12 @@ function showNextToast() {
   const el = h('div', { class: 'toast glass-thick', 'data-testid': 'toast' },
     icon(opts.tone === 'error' ? 'alert' : opts.tone === 'info' ? 'info' : 'check', 'icon-s toast-icon'),
     h('span', { class: 'toast-text', text }));
+  const descId = opts.description ? `toast-desc-${++toastSeq}` : null;
+  if (descId) el.append(h('span', { class: 'sr-only', id: descId, text: opts.description }));
   const ctx = { el, timer: 0, ended: false, opts };
   item.ctx = ctx;
   if (opts.action) {
-    const btn = h('button', { type: 'button', class: 'btn btn-plain toast-action', 'data-testid': 'toast-action' }, opts.action);
+    const btn = h('button', { type: 'button', class: 'btn btn-plain toast-action', 'data-testid': 'toast-action', 'aria-describedby': descId }, opts.action);
     btn.addEventListener('click', () => { try { opts.onAction && opts.onAction(); } finally { endToast(ctx, 'action'); } });
     el.append(btn);
   }

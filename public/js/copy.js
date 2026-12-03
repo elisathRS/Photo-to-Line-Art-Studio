@@ -18,6 +18,7 @@ const COPY = {
   'nav.onThisPage': 'On this page',
   'nav.newTab': ' (opens in a new tab)',
   'nav.otherSite': ' (opens another site)',
+  'nav.aboutLinks': 'About',
   // 2. library
   'library.emptyTitle': 'Turn a photo into a coloring page',
   'library.empty': 'Choose a photo or use your camera to start.',
@@ -97,6 +98,7 @@ const COPY = {
   'save.nameLabel': 'Name',
   'save.namePlaceholder': 'Untitled page',
   'save.success': 'Saved to your library',
+  'save.newCopy': 'This saves a new page. The first page stays in your library.',
   'save.firstPersist': 'Your library is now kept safe on this device.',
   // 6. page view
   'page.renameTitle': 'Rename page',
@@ -106,6 +108,8 @@ const COPY = {
   'page.downloadStarted': 'Downloading {title}.png',
   'delete.undo': 'Page deleted',
   'delete.undone': 'Page restored',
+  'delete.undoShortcut': 'To undo from the keyboard, press Ctrl+Z (Cmd+Z on a Mac).',
+  'page.notFound': "That page isn't in your library any more.",
   // 7. print
   'print.button': 'Print',
   'print.title': 'Print page',
@@ -141,6 +145,14 @@ const COPY = {
   'error.dbOpenFailed': "Your library couldn't open. Reload the page.",
   'error.dbClosed': 'Your library closed unexpectedly. Reload to reconnect.',
   'error.downloadFailed': "The file couldn't be downloaded. Try again.",
+  'error.deleteFailed': "The page couldn't be deleted. Try again.",
+  'error.renameFailed': "The new name wasn't saved. Try again.",
+  'error.printFailed': "This page couldn't be opened for printing. Try again.",
+  'error.originalMissing': "The original photo couldn't be opened. Choose a photo to start a new page.",
+  'error.originalsDeleteFailed': "The photos couldn't be deleted. Try again.",
+  'error.drawFailed': "We couldn't draw this photo with these settings. Try different settings or another photo.",
+  'reset.failed': "App data couldn't be reset. Reload the page and try again.",
+  'nojs.message': 'Line-Art Studio needs JavaScript. Turn it on in your browser settings, then reload.',
   // buttons named in the Button columns of copy.md
   'button.tryAgain': 'Try again',
   'button.resetEngine': 'Reset engine',
@@ -151,6 +163,7 @@ const COPY = {
   'button.open': 'Open',
   'button.undo': 'Undo',
   'button.details': 'Details',
+  'button.hide': 'Hide',
   // 9. storage
   'storage.nearlyFull': 'Your device is almost out of space for pages. Delete old pages to keep saving.',
   'storage.title': 'Storage',
@@ -186,6 +199,8 @@ const COPY = {
   'reset.working': 'Resetting…',
   'reset.blocked': 'Another tab is still open. Close other Line-Art Studio tabs, then try again.',
   'reset.done': 'App data reset. Your library is empty.',
+  // FALLBACK, not in copy.md yet (Ledger review, blocked reset stays queued): Wren to confirm or replace.
+  'reset.blockedQueued': 'The reset will finish by itself as soon as they are closed.',
   // fallbacks
   'page.untitled': 'Untitled page',
   'work.drawingLabel': 'Drawing your page',

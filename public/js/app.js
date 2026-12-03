@@ -15,6 +15,7 @@ const PRESETS = {
 };
 const FIRST_RUN = PRESETS.pet;
 const DEBOUNCE_MS = 250;
+const CHANGE_DEBOUNCE_MS = 150;   // 'change' (slider release / each arrow key) waits this long before the full render
 const SLOW_UPDATE_MS = 1000;   // after this a regeneration shows "Drawing your page…" with Cancel
 const ENGINE_SLOW_MS = 8000;   // chip switches to engine.loadingSlow
 const READY_CHIP_MS = 2500;
@@ -31,7 +32,7 @@ const el = {
   chip: $('#engine-chip'), chipText: $('#chip-text'), chipSpinner: $('#chip-spinner'), chipCancel: $('#chip-cancel'),
   banner: $('#banner'), fileInput: $('#file-input'),
   libLoading: $('#lib-loading'), libEmpty: $('#lib-empty'), libGridWrap: $('#lib-grid-wrap'), libList: $('#library-list'),
-  libCount: $('#lib-count'), libError: $('#lib-error'), btnCamera: $('#btn-use-camera'),
+  libCount: $('#lib-count'), libError: $('#lib-error'), btnCamera: $('#btn-use-camera'), btnCameraLib: $('#btn-use-camera-lib'),
   camFrame: $('#camera-frame'), camVideo: $('#camera-video'), camStill: $('#camera-still'), camStarting: $('#camera-starting'),
   camBar: $('#camera-bar'), shutter: $('#btn-shutter'), camAfter: $('#camera-after'), retake: $('#btn-retake'), usePhoto: $('#btn-use-photo'),
   camError: $('#camera-error'), chooseInstead: $('#btn-choose-instead'),
@@ -44,8 +45,8 @@ const el = {
   pageError: $('#page-error'), pageActions: $('#page-actions'), btnPrint: $('#btn-print'), btnDownload: $('#btn-download'),
   pmRename: $('#pm-rename'), pmAdjust: $('#pm-adjust'), pmDelete: $('#pm-delete'),
   dlgSave: $('#dlg-save'), formSave: $('#form-save'), saveName: $('#save-name'), saveStatus: $('#save-status'), saveError: $('#save-error'),
-  saveConfirm: $('#save-confirm'), saveCancel: $('#save-cancel'),
-  dlgRename: $('#dlg-rename'), formRename: $('#form-rename'), renameName: $('#rename-name'), renameError: $('#rename-error'), renameCancel: $('#rename-cancel'),
+  saveConfirm: $('#save-confirm'), saveCancel: $('#save-cancel'), saveNewCopy: $('#save-newcopy'),
+  dlgRename: $('#dlg-rename'), renameConfirm: $('#rename-confirm'), formRename: $('#form-rename'), renameName: $('#rename-name'), renameError: $('#rename-error'), renameCancel: $('#rename-cancel'),
   dlgPrint: $('#dlg-print'), formPrint: $('#form-print'), printThin: $('#print-thin'), printCancel: $('#print-cancel'),
   dlgAlert: $('#dlg-alert'), alertTitle: $('#alert-title'), alertText: $('#alert-text'), alertTip: $('#alert-tip'),
   alertStatus: $('#alert-status'), alertCancel: $('#alert-cancel'), alertConfirm: $('#alert-confirm'),
@@ -54,7 +55,7 @@ const el = {
   btnManageStorage: $('#btn-manage-storage'), btnResetEngine: $('#btn-reset-engine'), btnReloadLibrary: $('#btn-reload-library'),
   btnResetData: $('#btn-reset-data'), helpDone: $('#help-done'),
   storageBack: $('#storage-back'), storageTitle: $('#storage-title'), storageUsage2: $('#storage-usage-2'), storagePages: $('#storage-pages'),
-  storageOriginals: $('#storage-originals'), btnDeleteOriginals: $('#btn-delete-originals'), storageStatus: $('#storage-status'), storageDone: $('#storage-done'),
+  storageOriginals: $('#storage-originals'), btnDeleteOriginals: $('#btn-delete-originals'), storageStatus: $('#storage-status'), storageError: $('#storage-error'), storageDone: $('#storage-done'),
   dropOverlay: $('#drop-overlay'), printSheet: $('#print-sheet'), printImg: $('#print-img'), printFooter: $('#print-footer'),
 };
 const mql900 = window.matchMedia('(min-width: 900px)');
@@ -81,7 +82,13 @@ const state = {
   updating: false,
   needsRender: false,
   compare: false,
-  engineProblem: null,       // 'crash' | null
+  engineProblem: null,       // 'crash' | 'load' | null ('load' = the banner already explains, so no "Waiting" line)
+  entrySettings: null,       // settings when Adjust opened: Cancel restores these if there is no result yet
+  editPending: false,        // a slider/preset edit has not been rendered yet (Save waits)
+  savePhase: null,           // null | 'engine' | 'store' while the Save dialog is working
+  loadChip: false,           // the current engine load was a start/restart (shows the chip at once and the ready chip)
+  focusBeforeWork: null,     // control that had focus when drawing started (Cancel returns focus there)
+  camOpener: null,           // button that opened the camera; Esc/Close returns focus to it
   page: null,                // { rec, url } shown in S4
   saving: false,
   leaving: false,
@@ -92,6 +99,10 @@ const state = {
   readingToken: 0,
 };
 const thumbUrls = new Map();
+const navWaiters = [];
+/** Resolves after the next popstate has been handled (or after a short fallback). */
+const nextNav = () => new Promise((res) => { navWaiters.push(res); setTimeout(res, 600); });
+const flushNav = () => { for (const r of navWaiters.splice(0)) r(); };
 const settingsKey = (s) => `${s.detail}|${s.thickness}|${s.style}`;
 const matchPreset = (s) => Object.keys(PRESETS).find((k) => settingsKey(PRESETS[k]) === settingsKey(s)) || null;
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r('timeout'), ms))]);
@@ -155,8 +166,11 @@ function setChip(text, { spinning = true, cancel = false } = {}) {
   el.chipSpinner.firstElementChild.setAttribute('href', `/icons/icons.svg#icon-${spinning ? 'spinner' : 'check'}`);
   el.chipSpinner.classList.toggle('icon-spin', spinning);
   el.chipCancel.hidden = !cancel;
+  el.chipCancel.textContent = t('button.hide');
 }
 function hideChip() { el.chip.classList.add('is-gone'); }
+
+const LOAD_CHIP_REASONS = new Set(['start', 'restart']);   // internal respawns (cancel, timeout, error, heap, crash) stay quiet
 
 function onEngineStatus({ state: s, previous, reason, error }) {
   el.chip.dataset.state = s;
@@ -164,20 +178,30 @@ function onEngineStatus({ state: s, previous, reason, error }) {
   clearTimeout(slowTimer);
   if (s === 'loading') {
     clearBanner('engine');
-    setChip(t('engine.loading'));
-    slowTimer = setTimeout(() => { if (engine.state === 'loading') setChip(t('engine.loadingSlow'), { cancel: true }); }, ENGINE_SLOW_MS);
+    state.loadChip = reason == null || LOAD_CHIP_REASONS.has(reason);
+    if (state.loadChip) {
+      state.engineProblem = null;
+      setChip(t('engine.loading'));
+      slowTimer = setTimeout(() => { if (engine.state === 'loading') setChip(t('engine.loadingSlow'), { cancel: true }); }, ENGINE_SLOW_MS);
+    } else {
+      hideChip();
+      slowTimer = setTimeout(() => { if (engine.state === 'loading') setChip(t('engine.loading'), { cancel: true }); }, ENGINE_SLOW_MS);
+    }
   } else if (s === 'ready') {
     clearBanner('engine');
-    if (previous === 'loading') {
+    state.engineProblem = null;
+    if (previous === 'loading' && state.loadChip) {
       setChip(t('engine.ready'), { spinning: false });
       readyChipTimer = setTimeout(hideChip, READY_CHIP_MS);
-    }
+    } else if (previous === 'loading') hideChip();
     if (state.needsRender && state.photo && state.view === 'adjust') { state.needsRender = false; startRender('full'); }
   } else if (s === 'error') {
     hideChip();
     if (reason === 'load-timeout') {
+      state.engineProblem = 'load';
       setBanner('engine', { kind: 'error', role: 'alert', text: t('error.engineTimeout'), action: { label: t('button.tryAgain'), onClick: retryEngine } });
     } else if (reason === 'load-error') {
+      state.engineProblem = 'load';
       setBanner('engine', { kind: 'error', role: 'alert', text: navigator.onLine === false ? t('error.engineLoadOffline') : t('error.engineLoad'), action: { label: t('button.tryAgain'), onClick: retryEngine } });
     } else if (reason === 'crash') {
       state.engineProblem = 'crash';
@@ -191,11 +215,14 @@ function onEngineStatus({ state: s, previous, reason, error }) {
 engine.addEventListener('status', (e) => onEngineStatus(e.detail));
 
 function retryEngine() {
+  state.engineProblem = null;
   clearBanner('engine');
   engine.restart();
 }
 function resetEngine() {
   state.engineProblem = null;
+  state.renderSeq++;                 // results of the old worker are stale
+  clearWorkTimers();
   hidePreviewError();
   clearBanner('engine');
   state.needsRender = !!state.photo && state.view === 'adjust';
@@ -231,29 +258,40 @@ db.onDbEvent((ev) => {
     clearTimeout(stuckTimer);
     if (ev.operation === 'delete') { if (state.resetPending) finishReset(); return; }
     clearBanner('db');
+    const needsReload = !state.dbOk || !state.libReady;   // the first open gave up (DbBlockedError) or is still waiting
     state.dbOk = true;
-    if (!state.libReady) loadLibrary();
+    if (needsReload) loadLibrary();
   } else if (ev.type === 'versionchange' || ev.type === 'close') {
     if (state.resetPending) return;
     state.dbOk = false;
-    setBanner('db', { kind: 'error', role: 'alert', text: t('error.dbClosed'), action: { label: t('button.reload'), onClick: () => location.reload() } });
+    // versionchange: another tab upgraded or deleted the library. close: the browser dropped the connection.
+    const text = ev.type === 'versionchange' ? t('error.versionNewer') : t('error.dbClosed');
+    setBanner('db', { kind: 'error', role: 'alert', text, action: { label: t('button.reload'), onClick: () => location.reload() } });
     refreshAdjustUi();
   }
 });
 
-async function loadLibrary() {
+let libLoad = null;
+/** One load at a time: a second caller (e.g. the 'unblocked' event) joins the one already running. */
+function loadLibrary() {
+  if (!libLoad) libLoad = doLoadLibrary().finally(() => { libLoad = null; });
+  return libLoad;
+}
+
+async function doLoadLibrary() {
   showLibraryState('loading');
   try {
     await db.openDB();
     state.pages = await db.listPages();
     state.dbOk = true;
     state.libReady = true;
+    el.libError.hidden = true;
     clearTimeout(stuckTimer);
     clearBanner('db');
     renderLibrary();
     checkStorage();
   } catch (err) {
-    state.libReady = true;
+    state.libReady = true;      // show the (empty) library under the banner; 'unblocked' reloads it because dbOk is false
     state.pages = [];
     handleDbError(err);
     renderLibrary();
@@ -265,13 +303,14 @@ async function checkStorage() {
   try {
     const est = await db.storageEstimate();
     if (est.supported && est.percent != null && est.percent >= NEARLY_FULL) {
-      setBanner('storage', { kind: 'warning', role: 'alert', text: t('storage.nearlyFull'), action: { label: t('button.manageStorage'), onClick: () => openHelp('storage') } });
+      setBanner('storage', { kind: 'warning', role: 'status', text: t('storage.nearlyFull'), action: { label: t('button.manageStorage'), onClick: () => openHelp('storage') } });
     } else clearBanner('storage');
     // Private window heuristic (unverified, docs/05 I): a tiny quota usually means a private window.
     if (est.supported && est.quota != null && est.quota < 120 * 1024 * 1024) {
       setBanner('private', { kind: 'info', role: 'status', text: t('info.privateWindow'), dismissible: true });
     }
   } catch { /* storage estimate is optional */ }
+  if (el.dlgHelp.open) refreshStorageInfo();
 }
 
 // ---------------------------------------------------------------- library view
@@ -356,7 +395,8 @@ function updateHeader() {
   el.compare.hidden = v !== 'adjust';
   el.moreWrap.hidden = v !== 'page';
   el.newPage.hidden = !(v === 'library' && libNonEmpty);
-  el.btnCamera.hidden = !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  el.btnCamera.hidden = !camSupported();
+  el.btnCameraLib.hidden = !camSupported();
 }
 
 function showView(name) {
@@ -389,6 +429,7 @@ function goBack() {
 }
 
 function leaveView(prev, next) {
+  if (prev === 'library') el.libError.hidden = true;
   if (prev === 'camera') stopCamera();
   if (prev === 'adjust') cleanupAdjust();
   if (prev === 'page' && next !== 'page') cleanupPage();
@@ -409,7 +450,12 @@ function enterView(view, id, { focus = true } = {}) {
   else if (view === 'camera') { startCamera(); headingEl = $('#camera-title'); }
   else if (view === 'adjust') { enterAdjust(); headingEl = el.adjustTitle; }
   else if (view === 'page') { loadPageView(id); headingEl = el.pageTitle; }
-  if (focus && prev !== view && headingEl) headingEl.focus({ preventScroll: true });
+  if (focus && prev !== view && headingEl) {
+    const opener = prev === 'camera' && view === 'library' ? state.camOpener : null;
+    const target = opener && opener.isConnected && !opener.hidden && !opener.closest('[hidden]') ? opener : headingEl;
+    target.focus({ preventScroll: true });
+  }
+  if (prev === 'camera' && view !== 'camera') state.camOpener = null;
   window.scrollTo(0, 0);
 }
 
@@ -419,6 +465,10 @@ function parseLocation() {
 }
 
 window.addEventListener('popstate', async (e) => {
+  try { await onPopState(e); } finally { flushNav(); }
+});
+
+async function onPopState(e) {
   for (const d of $$('dialog[open]')) { d.dataset.noRestore = ''; d.close(); delete d.dataset.noRestore; }
   const target = e.state && e.state.v ? e.state : parseLocation();
   let view = target.v;
@@ -430,7 +480,7 @@ window.addEventListener('popstate', async (e) => {
   }
   state.leaving = false;
   enterView(view, target.id || null);
-});
+}
 
 // ---------------------------------------------------------------- dock height (toasts sit above the docked panel)
 
@@ -439,6 +489,7 @@ function updateDock() {
   const target = state.view === 'adjust' ? el.panel : state.view === 'page' ? el.pageActions : null;
   const px = target && docked ? Math.ceil(target.getBoundingClientRect().height) : 0;
   root.style.setProperty('--dock-height', `${px}px`);
+  updatePanelCue();
 }
 if (typeof ResizeObserver !== 'undefined') {
   const ro = new ResizeObserver(updateDock);
@@ -457,14 +508,21 @@ el.fileInput.addEventListener('change', () => {
   if (file) handlePickedFile(file);
 });
 
+/** The inline error block of the current view (errors never live only in a toast). */
+function errorBox() {
+  switch (state.view) {
+    case 'adjust': return el.prevError;
+    case 'camera': return el.camError;
+    case 'page': return el.pageError;
+    default: return el.libError;
+  }
+}
+
 function showInputError(err) {
   const kind = err instanceof PhotoError ? err.kind : 'unsupported';
   const message = kind === 'too-big' ? t('error.photoTooBig') : t('error.unsupportedFile');
-  if (state.view === 'library') {
-    fillInlineError(el.libError, { message, action: t('input.choose'), onAction: () => el.fileInput.click(), details: errDetails(err) });
-  } else {
-    toast(message, { tone: 'error' });
-  }
+  if (state.view === 'camera') el.chooseInstead.hidden = true;   // the error carries its own Choose photo button
+  fillInlineError(errorBox(), { message, action: t('input.choose'), onAction: () => el.fileInput.click(), details: errDetails(err) });
 }
 
 async function handlePickedFile(file, { name } = {}) {
@@ -519,8 +577,17 @@ window.addEventListener('drop', async (e) => {
 
 // camera
 const camSupported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-el.btnCamera.addEventListener('click', () => { if (camSupported()) go('camera'); });
+for (const b of [el.btnCamera, el.btnCameraLib]) {
+  b.addEventListener('click', () => { if (!camSupported()) return; state.camOpener = b; go('camera'); });
+}
 el.closeCamera.addEventListener('click', () => { goBack(); });
+// Esc leaves the camera when nothing else (dialog, menu) is open; focus returns to the button that opened it
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented || state.view !== 'camera') return;
+  if ($('dialog[open]') || $('.menu:not([hidden])')) return;
+  e.preventDefault();
+  goBack();
+});
 
 function stopCamera() {
   state.camToken++;
@@ -659,6 +726,8 @@ function enterAdjust() {
   el.origImg.src = state.photo.url;
   el.firstHint.hidden = state.firstHintSeen;
   state.initialKey = settingsKey(state.settings);
+  state.entrySettings = { ...state.settings };
+  state.editPending = false;
   layoutPanel();
   syncControls();
   syncPreviewImages();
@@ -671,6 +740,7 @@ function enterAdjust() {
 function cleanupAdjust() {
   clearTimeout(debounceTimer);
   clearWorkTimers();
+  state.editPending = false;
   state.renderSeq++;                  // late results are dropped
   state.needsRender = false;
   dropResult();
@@ -699,8 +769,17 @@ function refreshAdjustUi() {
   const waiting = !!state.photo && !state.result && (engine.state === 'loading') && !state.engineProblem;
   el.waiting.hidden = !waiting;
   el.compare.disabled = !state.result;
-  el.save.disabled = !(state.result && !state.updating && state.dbOk && !state.saving);
+  el.save.disabled = !(state.result && !state.updating && !state.editPending && state.dbOk && !state.saving);
+  updatePanelCue();
 }
+
+/** Bottom fade on the panel body while more content is hidden below (mask is set by .has-more). */
+function updatePanelCue() {
+  const b = el.panelBody;
+  b.classList.toggle('has-more', b.scrollHeight - b.clientHeight - b.scrollTop > 2);
+}
+el.panelBody.addEventListener('scroll', updatePanelCue, { passive: true });
+window.addEventListener('resize', updatePanelCue);
 
 function clearWorkTimers() {
   clearTimeout(updatingTimer); clearTimeout(slowWorkTimer);
@@ -716,8 +795,12 @@ function startRender(mode) {
   if (engine.state === 'loading' || engine.state === 'error') { state.needsRender = true; refreshAdjustUi(); return; }
   hidePreviewError();
   const id = ++state.renderSeq;
-  const settings = { ...state.settings, preset: matchPreset(state.settings) };
-  const key = settingsKey(state.settings);
+  const used = { ...state.settings };
+  const settings = { ...used, preset: matchPreset(used) };
+  const key = settingsKey(used);
+  state.editPending = false;
+  const active = document.activeElement;
+  state.focusBeforeWork = active && active !== document.body && (el.panel.contains(active) || el.header.contains(active)) ? active : null;
   clearWorkTimers();
   state.updating = true;
   updatingTimer = setTimeout(() => {
@@ -734,7 +817,7 @@ function startRender(mode) {
   engine.process(state.photo.file, settings, { preview: mode === 'preview' }).then((res) => {
     if (id !== state.renderSeq) return;
     clearWorkTimers();
-    applyResult(res, { full: mode === 'full', key });
+    applyResult(res, { full: mode === 'full', key, settings: used });
   }, (err) => {
     if (err && (err.name === 'StaleResultError' || err.name === 'AbortError')) return;
     if (id !== state.renderSeq) return;
@@ -744,10 +827,10 @@ function startRender(mode) {
   });
 }
 
-function applyResult(res, { full, key }) {
+function applyResult(res, { full, key, settings }) {
   const url = URL.createObjectURL(res.blob);
   const old = state.result;
-  state.result = { blob: res.blob, url, width: res.width, height: res.height, full, key };
+  state.result = { blob: res.blob, url, width: res.width, height: res.height, full, key, settings };
   el.prevImg.src = url;
   if (old) URL.revokeObjectURL(old.url);
   state.engineProblem = null;
@@ -761,14 +844,17 @@ function handleRenderError(err) {
   const kind = err && err.kind;
   if (err && err.name === 'TimeoutError' && kind === 'load-timeout') { state.needsRender = true; return; }   // the banner explains
   if (kind === 'load') { state.needsRender = true; return; }
-  if (err && err.name === 'TimeoutError') showPreviewError('timeout', err);
+  if (err && err.name === 'TimeoutError') showPreviewError('timeout', err);          // the engine was restarted: Reset engine
   else if (kind === 'decode') showPreviewError('decode', err);
-  else showPreviewError('crash', err);
+  else if (kind === 'crash' || kind === 'fatal') showPreviewError('crash', err);      // Reset engine
+  else showPreviewError('draw', err);                                                 // opencv / pipeline / input: the engine is fine
 }
 
 function showPreviewError(type, err) {
+  if (type === 'timeout' || type === 'crash') state.engineProblem = type;   // no "Waiting for the drawing engine…" next to this error
   if (type === 'timeout') fillInlineError(el.prevError, { message: t('error.timeout'), action: t('button.resetEngine'), onAction: resetEngine, details: errDetails(err) });
   else if (type === 'decode') fillInlineError(el.prevError, { message: t('error.unsupportedFile'), action: t('input.choose'), onAction: () => el.fileInput.click(), details: errDetails(err) });
+  else if (type === 'draw') fillInlineError(el.prevError, { message: t('error.drawFailed'), action: t('button.tryAgain'), onAction: () => startRender('full'), details: errDetails(err) });
   else fillInlineError(el.prevError, { message: t('error.engineFailed'), action: t('button.resetEngine'), onAction: resetEngine, details: errDetails(err) });
 }
 function hidePreviewError() { el.prevError.hidden = true; el.prevError.replaceChildren(); }
@@ -776,12 +862,19 @@ function hidePreviewError() { el.prevError.hidden = true; el.prevError.replaceCh
 el.cancelWork.addEventListener('click', () => {
   state.renderSeq++;
   state.needsRender = false;
+  clearTimeout(debounceTimer);
+  state.editPending = false;
   clearWorkTimers();
   engine.cancel();
+  // Save stores what is shown, so the controls go back to the settings of the drawing still on screen
+  // (or to the entry defaults when there is no drawing yet).
+  const back = state.result ? state.result.settings : state.entrySettings;
+  if (back) { state.settings = { ...back }; syncControls(); }
   syncPreviewImages();
   refreshAdjustUi();
-  announce(t('work.cancelled'));
-  toast(t('work.cancelled'), { tone: 'info' });
+  const f = state.focusBeforeWork;
+  (f && f.isConnected && !f.disabled && !f.closest('[hidden]') ? f : el.detail).focus({ preventScroll: true });
+  toast(t('work.cancelled'), { tone: 'info' });   // the toast region is the only announcer
 });
 
 // controls
@@ -796,7 +889,9 @@ el.compare.addEventListener('click', () => setCompare(!state.compare));
 
 function onSettingsEdited() {
   if (state.compare) setCompare(false);
+  state.editPending = true;
   syncControls();
+  refreshAdjustUi();
 }
 el.detail.addEventListener('input', () => {
   state.settings.detail = Number(el.detail.value);
@@ -811,7 +906,8 @@ el.thickness.addEventListener('input', () => {
   debounceTimer = setTimeout(() => startRender('preview'), DEBOUNCE_MS);
 });
 for (const sl of [el.detail, el.thickness]) {
-  sl.addEventListener('change', () => { startRender('full'); });
+  // 'change' fires on release and on every arrow-key press: wait briefly so a burst makes one full render
+  sl.addEventListener('change', () => { clearTimeout(debounceTimer); debounceTimer = setTimeout(() => startRender('full'), CHANGE_DEBOUNCE_MS); });
 }
 el.detail.addEventListener('change', () => {
   if (!state.firstHintSeen) {
@@ -852,48 +948,69 @@ el.save.addEventListener('click', () => {
   if (el.save.disabled) return;
   el.saveName.value = (state.photo && state.photo.name) || t('save.namePlaceholder');
   el.saveError.hidden = true; el.saveStatus.hidden = true;
+  el.saveNewCopy.textContent = t('save.newCopy');
+  el.saveNewCopy.hidden = !(state.photo && state.photo.fromPageId);
   el.saveConfirm.disabled = false; el.saveConfirm.textContent = t('button.save');
   el.saveCancel.disabled = false;
   openModal(el.dlgSave, el.saveName);
   el.saveName.select();
 });
-el.saveCancel.addEventListener('click', () => { if (!state.saving) el.dlgSave.close(); });
-el.dlgSave.addEventListener('cancel', (e) => { if (state.saving) e.preventDefault(); });
+
+/** Cancel in the Save dialog: closes it, or (while the full-size drawing runs) stops that drawing first. */
+function cancelSave() {
+  if (!state.saving) { el.dlgSave.close(); return; }
+  if (state.savePhase === 'engine') engine.cancel();   // the pending job rejects with AbortError: a quiet close below
+}
+el.saveCancel.addEventListener('click', cancelSave);
+el.dlgSave.addEventListener('cancel', (e) => { if (state.saving) { e.preventDefault(); cancelSave(); } });
 
 el.formSave.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (state.saving) return;
   const name = el.saveName.value.trim().slice(0, 80) || t('save.namePlaceholder');
   state.saving = true;
+  state.savePhase = 'engine';
   el.saveError.hidden = true;
-  el.saveConfirm.disabled = true; el.saveCancel.disabled = true;
+  el.saveConfirm.disabled = true; el.saveCancel.disabled = false;   // Cancel stays live while the engine draws
   el.saveConfirm.textContent = t('save.inProgress');
   el.saveStatus.hidden = false; el.saveStatus.replaceChildren(icon('spinner', 'icon-s icon-spin'), h('span', { text: t('save.inProgress') }));
+  announce(t('save.inProgress'));
   el.saveConfirm.setAttribute('aria-busy', 'true');
   try {
     let page = state.result;
-    const key = settingsKey(state.settings);
-    if (!page.full || page.key !== key) {          // the preview was small or out of date: render full size, queued behind nothing
-      const res = await engine.process(state.photo.file, { ...state.settings, preset: matchPreset(state.settings) }, { supersede: false, timeoutMs: 60000 });
+    const used = page.settings || state.settings;
+    if (!page.full) {          // the preview was small: render full size with the settings that produced it
+      const res = await engine.process(state.photo.file, { ...used, preset: matchPreset(used) }, { supersede: false, timeoutMs: 60000 });
       page = { blob: res.blob, width: res.width, height: res.height };
     }
-    const [thumbnail, original] = await Promise.all([makeThumbnail(page.blob), prepareOriginal(state.photo.file)]);
+    state.savePhase = 'store';
+    el.saveCancel.disabled = true;
+    const [thumbnail, original] = await Promise.all([
+      makeThumbnail(page.blob, { width: page.width, height: page.height }),
+      prepareOriginal(state.photo.file, { width: state.photo.width, height: state.photo.height }),
+    ]);
     const wasEmpty = state.pages.length === 0;
+    const fromPage = !!state.photo.fromPageId;
     const rec = await db.savePage({
       name, original, page: page.blob, thumbnail,
-      settings: { ...state.settings, preset: matchPreset(state.settings) }, width: page.width, height: page.height,
+      settings: { ...used, preset: matchPreset(used) }, width: page.width, height: page.height,
     });
-    state.lastSettings = { ...state.settings };
+    state.lastSettings = { ...used };
     db.setSetting('lastSettings', state.lastSettings).catch(() => {});
     state.pages = await db.listPages();
     el.dlgSave.close();
-    state.saving = false;
-    afterSave(rec.id, name, wasEmpty);
+    state.saving = false; state.savePhase = null;
+    afterSave(rec.id, name, wasEmpty, fromPage);
   } catch (err) {
-    state.saving = false;
+    state.saving = false; state.savePhase = null;
     el.saveStatus.hidden = true;
     el.saveConfirm.disabled = false; el.saveCancel.disabled = false;
     el.saveConfirm.removeAttribute('aria-busy');
+    if (err && err.name === 'AbortError') {      // the user cancelled the drawing: nothing to report
+      el.saveConfirm.textContent = t('button.save');
+      el.dlgSave.close();
+      return;
+    }
     el.saveConfirm.textContent = t('button.tryAgain');
     if (err && err.code === 'quota') {
       fillInlineError(el.saveError, { message: t('error.storageFull'), action: t('button.manageStorage'), onAction: () => { el.dlgSave.close(); openHelp('storage'); }, details: errDetails(err) });
@@ -906,17 +1023,29 @@ el.formSave.addEventListener('submit', async (e) => {
   }
 });
 
-async function afterSave(id, name, wasEmpty) {
-  go('library', { replace: true, focus: false });
+/**
+ * Go back to the library without leaving a stray history entry. `steps` = entries to pop (default: the Adjust entry,
+ * plus the page entry when Adjust was opened from a saved page).
+ */
+async function returnToLibrary(steps) {
+  const i = (history.state && history.state.i) || 0;
+  state.leaving = true;                       // popstate must not ask "Start over?" again
+  const n = Math.min(steps, i);
+  if (n > 0) { const done = nextNav(); history.go(-n); await done; }
+  if (state.view !== 'library') go('library', { replace: true, focus: false });
+  state.leaving = false;
+}
+
+async function afterSave(id, name, wasEmpty, fromPage) {
+  await returnToLibrary(fromPage ? 2 : 1);
   const first = $('.card-link');
   if (first) first.focus({ preventScroll: true });
   toast(t('save.success'), { action: t('button.open'), onAction: () => go('page', { id }) });
-  if (wasEmpty) {
-    try {
-      const granted = await db.requestPersist();
-      if (granted === true) toast(t('save.firstPersist'), { tone: 'info' });
-    } catch { /* optional */ }
-  }
+  // Ask the browser to keep our data after every save until it says yes; tell the user once, when that happens.
+  try {
+    const est = await db.storageEstimate();
+    if (est.supported && est.persisted === false && (await db.requestPersist()) === true) toast(t('save.firstPersist'), { tone: 'info' });
+  } catch { /* optional */ }
   checkStorage();
 }
 
@@ -927,7 +1056,7 @@ async function loadPageView(id) {
   el.pageImg.hidden = true; el.pageSkel.hidden = false; el.pageError.hidden = true;
   el.pageTitle.textContent = ''; el.pageDate.textContent = '';
   el.btnPrint.disabled = true; el.btnDownload.disabled = true;
-  if (!id || id === state.hiddenId) { go('library', { replace: true, focus: false }); return; }
+  if (!id || id === state.hiddenId) { go('library', { replace: true, focus: false }); if (id) toast(t('page.notFound'), { tone: 'info' }); return; }
   let rec;
   try {
     await db.openDB();
@@ -940,7 +1069,7 @@ async function loadPageView(id) {
     return;
   }
   if (state.view !== 'page' || state.pageId !== id) return;
-  if (!rec) { go('library', { replace: true, focus: false }); return; }
+  if (!rec) { go('library', { replace: true, focus: false }); toast(t('page.notFound'), { tone: 'info' }); return; }
   const url = URL.createObjectURL(rec.pageBlob);
   state.page = { rec, url };
   el.pageImg.src = url;
@@ -982,7 +1111,8 @@ el.pmAdjust.addEventListener('click', async () => {
     state.settings = { detail: s.detail || FIRST_RUN.detail, thickness: s.thickness || FIRST_RUN.thickness, style: s.style || FIRST_RUN.style };
     go('adjust');
   } catch (err) {
-    toast(t('error.unsupportedFile'), { tone: 'error' });
+    // the page stays open; the error sits under it with the fallback
+    fillInlineError(el.pageError, { message: t('error.originalMissing'), action: t('input.choose'), onAction: () => el.fileInput.click(), details: errDetails(err) });
   }
 });
 
@@ -1006,7 +1136,7 @@ async function downloadPage(id, title) {
     if (!rec) throw new Error('not found');
     downloadBlob(rec.pageBlob, rec.name || title);
   } catch (err) {
-    toast(t('error.downloadFailed'), { tone: 'error' });
+    fillInlineError(errorBox(), { message: t('error.downloadFailed'), action: t('button.tryAgain'), onAction: () => { errorBox().hidden = true; downloadPage(id, title); }, details: errDetails(err) });
   }
 }
 
@@ -1018,6 +1148,7 @@ function openRename(rec, opener) {
   el.renameName.value = rec.name;
   el.renameName.removeAttribute('aria-invalid');
   el.renameError.hidden = true;
+  el.renameConfirm.textContent = t('button.save');
   openModal(el.dlgRename, el.renameName);
   if (opener) el.dlgRename._opener = opener;
   el.renameName.select();
@@ -1026,7 +1157,7 @@ el.renameCancel.addEventListener('click', () => el.dlgRename.close());
 el.formRename.addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = el.renameName.value.trim();
-  if (!name) { el.renameName.setAttribute('aria-invalid', 'true'); el.renameError.hidden = false; el.renameName.focus(); return; }
+  if (!name) { el.renameName.setAttribute('aria-invalid', 'true'); el.renameError.querySelector('span').textContent = t('page.renameError'); el.renameError.hidden = false; el.renameName.focus(); return; }
   try {
     await db.renamePage(renameTarget.id, name.slice(0, 80));
     const clean = name.slice(0, 80);
@@ -1041,10 +1172,12 @@ el.formRename.addEventListener('submit', async (e) => {
   } catch (err) {
     el.renameName.setAttribute('aria-invalid', 'true');
     el.renameError.hidden = false;
-    el.renameError.querySelector('span').textContent = t('error.saveFailed');
+    el.renameError.querySelector('span').textContent = t('error.renameFailed');
+    el.renameConfirm.textContent = t('button.tryAgain');
+    el.renameName.focus();
   }
 });
-el.renameName.addEventListener('input', () => { el.renameName.removeAttribute('aria-invalid'); el.renameError.hidden = true; });
+el.renameName.addEventListener('input', () => { el.renameName.removeAttribute('aria-invalid'); el.renameError.hidden = true; el.renameConfirm.textContent = t('button.save'); });
 
 // ---------------------------------------------------------------- delete (deferred until the Undo toast ends)
 
@@ -1058,9 +1191,11 @@ async function commitDelete(pd) {
     if (u) { URL.revokeObjectURL(u); thumbUrls.delete(pd.id); }
     const node = el.libList.querySelector(`.card[data-id="${CSS.escape(pd.id)}"]`);
     if (node) node.remove();
+    checkStorage();
   } catch (err) {
     pd.committed = false; pd.undone = true;
-    toast(t('error.saveFailed'), { tone: 'error' });
+    const box = state.view === 'page' ? el.pageError : el.libError;      // library stays the home of this error if the user is elsewhere
+    fillInlineError(box, { message: t('error.deleteFailed'), action: t('button.tryAgain'), onAction: () => { box.hidden = true; startDelete(pd.id); }, details: errDetails(err) });
   } finally {
     if (state.pendingDelete === pd) { state.pendingDelete = null; state.hiddenId = null; if (state.view === 'library') renderLibrary(); }
   }
@@ -1083,9 +1218,9 @@ function startDelete(id) {
   pd.toast = toast(t('delete.undo'), {
     action: t('button.undo'), urgent: true,
     onAction: () => undoDelete(pd),
+    description: t('delete.undoShortcut'),
     onEnd: (reason) => { if (reason !== 'action') commitDelete(pd); },
-  });
-  announce(t('delete.undo'));
+  });          // the toast region announces "Page deleted"; no second announce() with the same words
 }
 
 function undoDelete(pd) {
@@ -1104,8 +1239,8 @@ document.addEventListener('keydown', (e) => {
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA')) return;
     e.preventDefault();
     const pd = state.pendingDelete;
+    undoDelete(pd);        // first: cancelling the toast calls onEnd, which would otherwise commit the delete
     pd.toast.cancel();
-    undoDelete(pd);
   }
 });
 
@@ -1121,7 +1256,9 @@ async function printSaved(id, rec) {
     if (!full) throw new Error('not found');
     openPrint({ blob: full.pageBlob, title: full.name, thickness: full.settings && full.settings.thickness, width: full.width, height: full.height,
       opener: document.querySelector(`.card[data-id="${CSS.escape(id)}"] [data-testid="card-menu-button"]`) });
-  } catch (err) { toast(t('error.downloadFailed'), { tone: 'error' }); }
+  } catch (err) {
+    fillInlineError(errorBox(), { message: t('error.printFailed'), action: t('button.tryAgain'), onAction: () => { errorBox().hidden = true; printSaved(id, rec); }, details: errDetails(err) });
+  }
 }
 
 async function defaultPaper() {
@@ -1179,7 +1316,7 @@ function confirmAlert({ title, text, tip, confirm, cancel = t('button.cancel'), 
     el.alertTitle.textContent = title;
     el.alertText.textContent = text;
     el.alertTip.textContent = tip || ''; el.alertTip.hidden = !tip;
-    el.alertStatus.hidden = true; el.alertStatus.textContent = ''; el.alertStatus.classList.remove('is-error');
+    el.alertStatus.hidden = true; el.alertStatus.textContent = ''; el.alertStatus.removeAttribute('role'); el.alertStatus.classList.remove('is-error');
     el.alertConfirm.textContent = confirm; el.alertConfirm.disabled = false;
     el.alertCancel.textContent = cancel; el.alertCancel.disabled = false;
     el.alertConfirm.dataset.testid = testid || 'alert-confirm';
@@ -1188,7 +1325,14 @@ function confirmAlert({ title, text, tip, confirm, cancel = t('button.cancel'), 
     el.alertCancel.onclick = () => done(false);
     el.alertConfirm.onclick = async () => {
       if (!onConfirm) { done(true); return; }
-      const keep = await onConfirm({ setStatus: (msg, isError) => { el.alertStatus.hidden = !msg; el.alertStatus.textContent = msg || ''; el.alertStatus.classList.toggle('is-error', !!isError); }, button: el.alertConfirm, cancelBtn: el.alertCancel });
+      const keep = await onConfirm({ setStatus: (msg, isError) => { if (!msg) { el.alertStatus.hidden = true; el.alertStatus.textContent = ''; el.alertStatus.removeAttribute('role'); el.alertStatus.classList.remove('is-error'); return; }
+        // errors are role=alert (set before the line is shown); a plain confirmation goes through the live region
+        el.alertStatus.textContent = '';
+        if (isError) el.alertStatus.setAttribute('role', 'alert'); else el.alertStatus.removeAttribute('role');
+        el.alertStatus.classList.toggle('is-error', !!isError);
+        el.alertStatus.hidden = false;
+        el.alertStatus.textContent = msg;
+        if (!isError) announce(msg); }, button: el.alertConfirm, cancelBtn: el.alertCancel });
       if (keep !== false) done(true);
     };
     el.dlgAlert.onclose = () => { if (alertResolve) { const r = alertResolve; alertResolve = null; r(false); } };
@@ -1227,7 +1371,7 @@ async function openHelp(pane = 'help') {
       label.append(h('span', { class: 'sr-only', text: t('nav.newTab') }));
     } else { a.removeAttribute('target'); a.removeAttribute('rel'); }
   }
-  el.helpStatus.hidden = true; el.storageStatus.hidden = true;
+  el.helpStatus.hidden = true; el.storageStatus.hidden = true; el.storageError.hidden = true;
   showHelpPane(pane === 'storage' ? 'storage' : 'help');
   if (el.dlgHelp.open) el.dlgHelp.close();
   if (!history.state || !history.state.sheet) history.pushState({ ...(history.state || { v: state.view, id: state.pageId, i: 0 }), sheet: 'help', i: ((history.state && history.state.i) || 0) + 1 }, '');
@@ -1261,31 +1405,42 @@ async function fillStorage() {
     }
     el.storageOriginals.textContent = t('storage.originals', { size: formatBytes(total) });
   } catch { /* optional */ }
-  // The "Delete original photos" action needs a db.js function that does not exist yet (API gap reported to Atlas).
-  el.btnDeleteOriginals.hidden = !(typeof db.deleteOriginals === 'function' && total > 0);
+  el.btnDeleteOriginals.hidden = total <= 0;
 }
-el.btnDeleteOriginals.addEventListener('click', async () => {
-  const ok = await confirmAlert({ title: t('storage.originalsConfirmTitle'), text: t('storage.originalsConfirmText'), confirm: t('storage.deleteOriginals') });
-  if (!ok) return;
+async function deleteOriginalsNow() {
+  el.storageError.hidden = true;
   try {
     await db.deleteOriginals();
     state.pages = await db.listPages();
     el.storageStatus.hidden = false; el.storageStatus.textContent = t('storage.originalsDeleted');
-    fillStorage();
-  } catch (err) { el.storageStatus.hidden = false; el.storageStatus.textContent = t('error.saveFailed'); }
+    announce(t('storage.originalsDeleted'));
+    await fillStorage();
+    refreshStorageInfo();
+    checkStorage();
+  } catch (err) {
+    fillInlineError(el.storageError, { message: t('error.originalsDeleteFailed'), action: t('button.tryAgain'), onAction: deleteOriginalsNow, details: errDetails(err) });
+  }
+}
+el.btnDeleteOriginals.addEventListener('click', async () => {
+  const ok = await confirmAlert({ title: t('storage.originalsConfirmTitle'), text: t('storage.originalsConfirmText'), confirm: t('storage.deleteOriginals') });
+  if (ok) deleteOriginalsNow();
 });
 
 el.btnResetEngine.addEventListener('click', () => {
   resetEngine();
   el.helpStatus.hidden = false; el.helpStatus.replaceChildren(icon('check', 'icon-s'), h('span', { text: t('help.engineReset') }));
+  announce(t('help.engineReset'));      // the line itself has no live role: it goes from hidden to shown
 });
 el.btnReloadLibrary.addEventListener('click', async () => {
   await loadLibrary();
   refreshStorageInfo();
 });
 
-el.btnResetData.addEventListener('click', () => {
-  confirmAlert({
+let resetQueued = false;   // the delete is waiting for another tab; it finishes by itself (db.js keeps it queued)
+
+el.btnResetData.addEventListener('click', async () => {
+  resetQueued = false;
+  const ok = await confirmAlert({
     title: t('reset.title'), text: t('reset.text'), tip: t('reset.tip'), confirm: t('reset.confirm'), cancel: t('reset.cancel'), testid: 'reset-confirm',
     onConfirm: async ({ setStatus, button, cancelBtn }) => {
       button.disabled = true; cancelBtn.disabled = true;
@@ -1295,28 +1450,39 @@ el.btnResetData.addEventListener('click', () => {
       try {
         const res = await db.resetAppData();
         if (res.status === 'deleted') { await finishReset(); return false; }
-        setStatus(t('reset.blocked'), true);
-        button.textContent = t('button.tryAgain'); button.disabled = false; cancelBtn.disabled = false;
+        // Blocked: db.js keeps the delete queued, so it WILL finish when the other tab closes.
+        // Cancel would look like an undo and is not one: it stays disabled, and the text says so.
+        resetQueued = true;
+        setStatus(`${t('reset.blocked')} ${t('reset.blockedQueued')}`, true);
+        button.textContent = t('button.tryAgain'); button.disabled = false; cancelBtn.disabled = true;
         return false;
       } catch (err) {
         state.resetPending = false;
-        setStatus(t('error.dbOpenFailed'), true);
+        setStatus(t('reset.failed'), true);
         button.textContent = t('button.tryAgain'); button.disabled = false; cancelBtn.disabled = false;
         return false;
       }
     },
   });
+  if (!ok && !resetQueued) state.resetPending = false;    // closed without a reset: a late 'unblocked' must not run finishReset
 });
+el.dlgAlert.addEventListener('cancel', (e) => { if (resetQueued && state.resetPending) e.preventDefault(); });
 
 async function finishReset() {
   if (!state.resetPending) return;
   state.resetPending = false;
+  resetQueued = false;
+  if (state.pendingDelete) {      // mark it undone BEFORE cancelling the toast: onEnd would otherwise commit a delete on the new database
+    const pd = state.pendingDelete;
+    pd.undone = true; pd.toast.cancel();
+    state.pendingDelete = null; state.hiddenId = null;
+  }
   if (el.dlgAlert.open) { const r = alertResolve; alertResolve = null; el.dlgAlert.close(); if (r) r(true); }
-  if (el.dlgHelp.open) { el.dlgHelp.dataset.noRestore = '1'; el.dlgHelp.close(); delete el.dlgHelp.dataset.noRestore; }
-  if (state.pendingDelete) { state.pendingDelete.toast.cancel(); state.pendingDelete = null; state.hiddenId = null; }
+  const hadSheet = !!(history.state && history.state.sheet);
+  if (el.dlgHelp.open) { el.dlgHelp.dataset.noRestore = '1'; const w = hadSheet ? nextNav() : null; el.dlgHelp.close(); delete el.dlgHelp.dataset.noRestore; if (w) await w; }
   state.pages = []; state.libReady = false; state.lastSettings = null; state.firstHintSeen = false;
   clearBanner('db'); state.dbOk = true;
-  if (state.view !== 'library') go('library', { replace: true, focus: false });
+  if (state.view !== 'library') await returnToLibrary((history.state && history.state.i) || 0);   // pop to the first entry: no stray history
   await loadLibrary();
   toast(t('reset.done'), { tone: 'success' });
   const hd = el.libEmpty.hidden ? $('#lib-title') : $('#lib-empty-title');
@@ -1329,7 +1495,7 @@ function onConnection() {
   if (navigator.onLine === false) setBanner('offline', { kind: 'info', role: 'status', text: t('offline.banner'), dismissible: true });
   else { clearBanner('offline'); dismissed.delete('offline'); }
 }
-window.addEventListener('offline', () => { onConnection(); announce(t('offline.banner')); });
+window.addEventListener('offline', () => { onConnection(); });   // the banner (role=status) is the one announcer
 window.addEventListener('online', () => { onConnection(); announce(t('offline.back')); });
 
 // ---------------------------------------------------------------- init

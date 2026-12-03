@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0f0f12" media="(prefers-color-scheme: dark)">
   <title>Line-Art Studio</title>
   <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/css/tokens.css">
@@ -16,6 +17,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <noscript><p class="noscript-msg" data-testid="nojs">Line-Art Studio needs JavaScript. Turn it on in your browser settings, then reload.</p></noscript>
 
   <!-- ===== header (shared by all views; the buttons shown depend on the view) ===== -->
   <header class="app-header glass app-chrome" id="app-header">
@@ -42,7 +44,7 @@
       <div class="status-chip" id="engine-chip" data-testid="engine-status" data-state="loading" role="status">
         <svg class="icon icon-s icon-spin" id="chip-spinner" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-spinner"/></svg>
         <span class="chip-text" id="chip-text">Getting the drawing engine ready…</span>
-        <button type="button" class="btn btn-plain btn-small" id="chip-cancel" data-testid="engine-chip-cancel" hidden>Cancel</button>
+        <button type="button" class="btn btn-plain btn-small" id="chip-cancel" data-testid="engine-chip-cancel" hidden>Hide</button>
       </div>
     </div>
   </header>
@@ -75,6 +77,7 @@
         <div class="lib-head">
           <h1 id="lib-title" tabindex="-1">Your pages</h1>
           <p class="caption lib-meta"><span id="lib-count" data-testid="library-count"></span> · <span>Newest first</span></p>
+          <button type="button" class="btn btn-secondary lib-camera" id="btn-use-camera-lib" data-testid="use-camera-lib"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-camera"/></svg><span>Use camera</span></button>
         </div>
         <ul class="grid library-grid" id="library-list" data-testid="library-list"></ul>
       </div>
@@ -110,9 +113,9 @@
         <div class="paper-frame preview-frame" id="preview-frame" data-testid="preview">
           <img class="compare-original" id="original-img" alt="Your original photo" data-testid="original-image">
           <img class="preview-img" id="preview-img" alt="Preview of your coloring page" data-testid="preview-image" hidden>
-          <p class="updating float-solid" id="updating" role="status" hidden>Updating preview…</p>
+          <p class="updating float-solid" id="updating" hidden>Updating preview…</p>
           <div class="work-indicator float-solid" id="work" data-testid="work-indicator" hidden>
-            <p class="work-text" role="status">Drawing your page…</p>
+            <p class="work-text">Drawing your page…</p>
             <div class="progress" role="progressbar" aria-label="Drawing your page"><span></span></div>
             <button type="button" class="btn btn-secondary btn-small" id="btn-cancel-work" data-testid="cancel">Cancel</button>
           </div>
@@ -207,7 +210,7 @@
     <div class="drop-card"><svg class="icon icon-xl" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-photo"/></svg><p>Drop a photo to start</p></div>
   </div>
 
-  <input type="file" id="file-input" class="sr-only" accept="image/*" data-testid="file-input" tabindex="-1" aria-label="Choose photo">
+  <input type="file" id="file-input" accept="image/*" data-testid="file-input" hidden>
 
   <!-- Save -->
   <dialog id="dlg-save" class="dialog" aria-labelledby="save-title" data-testid="save-dialog">
@@ -217,7 +220,8 @@
         <label for="save-name">Name</label>
         <input type="text" id="save-name" name="name" maxlength="80" autocomplete="off" placeholder="Untitled page" data-testid="save-name" data-autofocus>
       </div>
-      <p class="inline-status" id="save-status" role="status" data-testid="save-status" hidden></p>
+      <p class="caption" id="save-newcopy" data-testid="save-newcopy" hidden>This saves a new page. The first page stays in your library.</p>
+      <p class="inline-status" id="save-status" data-testid="save-status" hidden></p>
       <div class="inline-error" id="save-error" role="alert" hidden data-testid="save-error"></div>
       <div class="dialog-actions">
         <button type="button" class="btn btn-secondary" id="save-cancel" data-testid="save-cancel">Cancel</button>
@@ -233,7 +237,7 @@
       <div class="field">
         <label for="rename-name">Name</label>
         <input type="text" id="rename-name" name="name" maxlength="80" autocomplete="off" data-testid="rename-name" data-autofocus aria-describedby="rename-error">
-        <p class="field-error" id="rename-error" hidden data-testid="rename-error"><svg class="icon icon-s" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-alert"/></svg><span>Type a name to save.</span></p>
+        <p class="field-error" id="rename-error" role="alert" hidden data-testid="rename-error"><svg class="icon icon-s" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-alert"/></svg><span>Type a name to save.</span></p>
       </div>
       <div class="dialog-actions">
         <button type="button" class="btn btn-secondary" id="rename-cancel" data-testid="rename-cancel">Cancel</button>
@@ -275,7 +279,7 @@
     <h2 id="alert-title" tabindex="-1"></h2>
     <p id="alert-text" class="dialog-text"></p>
     <p id="alert-tip" class="dialog-text caption" hidden></p>
-    <p class="inline-status" id="alert-status" role="status" data-testid="alert-status" hidden></p>
+    <p class="inline-status" id="alert-status" data-testid="alert-status" hidden></p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary" id="alert-cancel" data-testid="alert-cancel" data-autofocus>Cancel</button>
       <button type="button" class="btn btn-danger" id="alert-confirm" data-testid="alert-confirm"></button>
@@ -310,7 +314,7 @@
         <p>Deletes every saved page and photo from this device and returns the app to how it was on day one.</p>
         <button type="button" class="btn btn-danger-quiet" id="btn-reset-data" data-testid="reset-app-data"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-trash"/></svg><span>Reset app data</span></button>
       </section>
-      <p class="inline-status" id="help-status" role="status" data-testid="help-status" hidden></p>
+      <p class="inline-status" id="help-status" data-testid="help-status" hidden></p>
       <div class="dialog-actions"><button type="button" class="btn btn-primary" id="help-done" data-testid="help-done">Done</button></div>
     </div>
 
@@ -321,7 +325,8 @@
       <p id="storage-pages" data-testid="storage-pages"></p>
       <p id="storage-originals" data-testid="storage-originals"></p>
       <button type="button" class="btn btn-danger-quiet" id="btn-delete-originals" data-testid="delete-originals" hidden>Delete original photos</button>
-      <p class="inline-status" id="storage-status" role="status" hidden></p>
+      <p class="inline-status" id="storage-status" data-testid="storage-status" hidden></p>
+      <div class="inline-error" id="storage-error" role="alert" hidden data-testid="storage-error"></div>
       <div class="dialog-actions"><button type="button" class="btn btn-primary" id="storage-done" data-testid="storage-done">Done</button></div>
     </div>
   </dialog>

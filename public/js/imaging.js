@@ -37,33 +37,60 @@ function canvasToBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), type, quality));
 }
 
-async function drawScaled(blob, maxSide, { whiteBg = false } = {}) {
-  const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+/** Decode at the target size when the browser supports resize options (less memory than decode-then-scale). */
+async function decodeAt(blob, w, h) {
   try {
+    const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image', resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+    return bmp;
+  } catch { return createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+}
+
+/**
+ * Draw a blob scaled to fit maxSide. `known` ({width,height}, orientation already applied) skips the
+ * measuring decode and lets createImageBitmap resize while decoding.
+ */
+async function drawScaled(blob, maxSide, { whiteBg = false, known = null } = {}) {
+  let bmp;
+  let w;
+  let h;
+  if (known && known.width > 0 && known.height > 0) {
+    const scale = Math.min(1, maxSide / Math.max(known.width, known.height));
+    w = Math.max(1, Math.round(known.width * scale));
+    h = Math.max(1, Math.round(known.height * scale));
+    bmp = scale < 1 ? await decodeAt(blob, w, h) : await createImageBitmap(blob, { imageOrientation: 'from-image' });
+  } else {
+    bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
     const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    const w = Math.max(1, Math.round(bmp.width * scale));
-    const h = Math.max(1, Math.round(bmp.height * scale));
+    w = Math.max(1, Math.round(bmp.width * scale));
+    h = Math.max(1, Math.round(bmp.height * scale));
+  }
+  try {
     const canvas = makeCanvas(w, h);
     const ctx = canvas.getContext('2d');
     if (whiteBg) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bmp, 0, 0, w, h);
-    return { canvas, width: w, height: h, sourceWidth: bmp.width, sourceHeight: bmp.height };
+    ctx.drawImage(bmp, 0, 0, w, h);   // also covers browsers that ignore the resize options
+    return { canvas, width: w, height: h };
   } finally {
     bmp.close();
   }
 }
 
-/** ~320 px PNG thumbnail of a finished page (black lines on white). */
-export async function makeThumbnail(pageBlob, maxSide = 320) {
-  const { canvas } = await drawScaled(pageBlob, maxSide, { whiteBg: true });
+/** ~320 px PNG thumbnail of a finished page (black lines on white). `known` = {width,height} of the page blob. */
+export async function makeThumbnail(pageBlob, known = null, maxSide = 320) {
+  const { canvas } = await drawScaled(pageBlob, maxSide, { whiteBg: true, known });
   return canvasToBlob(canvas, 'image/png');
 }
 
-/** The original to store: unchanged if already modest, else a JPEG downscaled to <= 3000 px (orientation baked in). */
-export async function prepareOriginal(file) {
-  if (file.size <= 2.5 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(file.type)) {
+/**
+ * The original to store: unchanged if already modest, else a JPEG downscaled to <= 3000 px (orientation baked in).
+ * `known` = {width,height} from inspectPhoto, so a small file needs no extra decode.
+ */
+export async function prepareOriginal(file, known = null) {
+  const modest = file.size <= 2.5 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(file.type);
+  if (modest && known && Math.max(known.width, known.height) <= ORIGINAL_MAX_SIDE) return file;
+  if (modest && !known) {
     try {
       const bmp = await createImageBitmap(file);
       const ok = Math.max(bmp.width, bmp.height) <= ORIGINAL_MAX_SIDE;
@@ -71,7 +98,7 @@ export async function prepareOriginal(file) {
       if (ok) return file;
     } catch { /* fall through to re-encode */ }
   }
-  const { canvas } = await drawScaled(file, ORIGINAL_MAX_SIDE, { whiteBg: true });
+  const { canvas } = await drawScaled(file, ORIGINAL_MAX_SIDE, { whiteBg: true, known });
   const blob = await canvasToBlob(canvas, 'image/jpeg', 0.9);
   return new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
 }
