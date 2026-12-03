@@ -58,6 +58,7 @@ The snippets that used to be here were never executed. They are replaced by `pub
 | `getPage(id)` / `getOriginal(id)` | full record / original record, or `undefined` |
 | `renamePage(id, name)` | `void`; `DbError` `not-found` if unknown |
 | `deletePage(id)` | `true` if it existed; removes page + original + adds history, one transaction |
+| `deleteOriginals()` | number of originals removed. Clears `originals` and sets `originalId = null` on every page, plus one `history` row (`delete-originals`), in ONE transaction (all or nothing). Pages keep `updatedAt`. After it, "Adjust" is unavailable for those pages (no original). Not an update API: v1 has no `updatePage`; Adjust from a saved page saves a new page (decision) |
 | `getSetting(key, fallback)` / `setSetting(key, value)` | value / `void` |
 | `storageEstimate()` | `{supported, usage, quota, percent, persisted}` |
 | `requestPersist()` | `true` / `false` / `null` (unsupported) |

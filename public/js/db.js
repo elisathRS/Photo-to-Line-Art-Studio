@@ -314,6 +314,31 @@ export async function deletePage(id) {
   return found;
 }
 
+/**
+ * Free space: delete EVERY original photo and set `originalId = null` on every page that pointed to one.
+ * One transaction over originals + pages + history, so a failure leaves both stores untouched.
+ * Pages keep `updatedAt` (their content did not change). Resolves the number of originals removed.
+ * @returns {Promise<number>}
+ */
+export async function deleteOriginals() {
+  let removed = 0;
+  await withTx(['pages', 'originals', 'history'], 'readwrite', (tx) => {
+    const originals = tx.objectStore('originals');
+    originals.count().onsuccess = (e) => { removed = e.target.result; originals.clear(); };
+    const req = tx.objectStore('pages').openCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) {
+        tx.objectStore('history').add({ at: Date.now(), action: 'delete-originals', pageId: null });
+        return;
+      }
+      if (c.value.originalId != null) c.update({ ...c.value, originalId: null });
+      c.continue();
+    };
+  });
+  return removed;
+}
+
 // ---------------------------------------------------------------- settings
 
 /** Read a setting value (stored as `{key, value}`), or `fallback` when missing. */
