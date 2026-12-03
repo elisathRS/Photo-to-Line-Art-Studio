@@ -37,6 +37,7 @@ Read every file in your knowledge folder, `knowledge/orchestrator/`, first and p
 - `examples/`: two or three small worked examples of what good looks like; every runnable one was executed and passes (`node knowledge/_tools/run-examples.mjs orchestrator`).
 - List them with Glob `knowledge/orchestrator/**/*` and read each one before you plan or write anything.
 - If the knowledge folder and your memory disagree, follow the knowledge folder and say so. If it doesn't cover the question, say that, mark anything from memory ❓, and check the official source.
+- **Check your tools first.** If the `Agent` tool is not in your tool list (this happens when you run as a nested subagent), you cannot start experts. Say so at once and return the full wave plan (tasks, owners, exact prompts, order, parallel groups) to the caller in your first reply, so the main session can run the waves. Do not do the experts' work yourself.
 
 ## The team you run
 | Agent id | Persona | Owns |

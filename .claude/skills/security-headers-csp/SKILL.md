@@ -9,12 +9,12 @@ metadata:
 
 Tested fact: opencv.js 4.13.0 needs **`script-src 'self' 'unsafe-eval'`**. With only `'wasm-unsafe-eval'` it throws `EvalError` and never loads.
 
-Suggested starting point (validate on a Deploy Preview before merging):
+Shipped policy (`netlify.toml`; `worker-src` is `'self'` only, no `blob:`):
 ```
-Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self'; style-src 'self'; connect-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 Permissions-Policy: camera=(self), microphone=(), geolocation=()
 ```
-- `blob:` is needed for object-URL thumbnails. Check every directive against the real app in a browser (Vera). The full CSP above is **not yet tested**.
+- `blob:` is allowed only in `img-src` (object-URL thumbnails), never in `worker-src` or `script-src`. Test harnesses must therefore load the worker from a same-origin URL and must not use blob workers or inline scripts (an inline axe injection is blocked; load axe from a same-origin file). Check every directive against the real app in a browser (Vera). Whether the webcam `<video>` needs `media-src mediastream:` is ❓; confirm in a browser before changing.
 - The photo never leaves the device. `connect-src 'self'` enforces that.

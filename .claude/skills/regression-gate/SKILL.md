@@ -9,7 +9,7 @@ metadata:
 
 Nothing merges to `main` unless:
 1. `docs/validation/harness/run-tests.sh` passes (pipeline and worker), if `line-art.js`, the worker, the engine or `opencv.js` changed.
-2. App tests in `tests/` pass in Chromium (and in any other browsers available).
+2. App tests in `tests/` pass in Chromium (and in any other browsers available). Serve the site with `python3 scripts/serve-local.py` so the real `netlify.toml` headers (including the CSP) apply; never test against a looser server.
 3. The axe scan has no serious or critical issues, if the UI changed.
 4. Docs are updated, with the evidence marks (🧪 only for what was executed in this run).
 5. For deploy changes: the post-deploy checks pass on the Deploy Preview (Harbor).
