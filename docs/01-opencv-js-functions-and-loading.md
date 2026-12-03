@@ -98,7 +98,7 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
 
 ## 1.3 The line-art pipeline
 
-> **Status: TESTED (v4, 2026-12-03; v3 2026-12-02).** The code below **is** `public/js/line-art.js`, verbatim; keep the two identical. It was executed in headless Chromium 158 against the official `https://docs.opencv.org/4.13.0/opencv.js` (SHA-256 `63366510…8aa0`), loaded with `importScripts` in a classic Web Worker exactly as the worker contract says ([decision 0001](decisions/0001-v1-build-ownership-and-worker-contract.md)). The validation harness extracts it from this file (the block containing `function lineArt(`). "Tested" means: it runs without errors, frees every Mat, returns a strictly black-and-white image of the expected size, and responds to the sliders as documented. Whether the drawings look good enough for a coloring book is a visual judgement; see the contact sheet.
+> **Status: TESTED (v5, 2026-12-03; v4 and v3 2026-12-02/03).** The code below **is** `public/js/line-art.js`, verbatim; keep the two identical. It was executed in headless Chromium 158 against the official `https://docs.opencv.org/4.13.0/opencv.js` (SHA-256 `63366510…8aa0`), loaded with `importScripts` in a classic Web Worker exactly as the worker contract says ([decision 0001](decisions/0001-v1-build-ownership-and-worker-contract.md)). The validation harness extracts it from this file (the block containing `function lineArt(`). "Tested" means: it runs without errors, frees every Mat, returns a strictly black-and-white image of the expected size, and responds to the sliders as documented. Whether the drawings look good enough for a coloring book is a visual judgement; see the contact sheet.
 
 ```
  photo (RGBA, CV_8UC4)
@@ -106,7 +106,7 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
    │ downscale long edge ≤ maxSide (default 2000; cv.resize, INTER_AREA) ← memory / speed; this is the OUTPUT size
    │ analysis copy: long edge ≤ ANALYSIS_SIDE = 800 (INTER_AREA)    ← v4: lines are found at a fixed scale
    │ cvtColor RGBA2RGB; if any alpha < 255, composite over white    ← transparent PNGs would otherwise turn black
-   │ bilateralFilter d=7, σ=40..130, 1–2 passes                     ← "smooth textures, keep edges"
+   │ bilateralFilter d=7, σ=90, 1 pass (fixed; v5)                  ← "smooth textures, keep edges"; same for every detail
    │ cvtColor RGB2GRAY
    │ medianBlur 5                                                   ← flatten leftover texture before edge detection
    ├── Canny(lo, hi), thresholds from the median brightness (calcHist) → white outline lines   [style outline|both]
@@ -144,6 +144,7 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
 //                maxSide (optional, 256..4000, default 2000) }. The output is the input downscaled to long edge <= maxSide.
 // v4: lines are FOUND at a fixed analysis size (long edge <= ANALYSIS_SIDE = 800) and then scaled up to the output size,
 //     so an 800 px preview and a 2000 px page show the same drawing (same lines, same relative thickness and ink %).
+// v5: one fixed bilateral smoothing for every detail level, so ink never falls when Detail rises (see step 1).
 // Every cv.Mat / MatVector / kernel is registered with M() and deleted in `finally`. No imread/imshow (they need the DOM).
 (function (root) {
   'use strict';
@@ -220,14 +221,13 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
         cv.add(fg, bg, rgb);
       }
 
-      // 1. Edge-preserving smoothing: lower detail -> stronger smoothing (fur, grass, skin texture)
-      const sigma = 40 + (10 - detail) * 10;                                 // 40..130
-      const passes = detail <= 4 ? 2 : 1;
-      let a = rgb, b = M(new cv.Mat());
-      for (let i = 0; i < passes; i++) {                                     // bilateral cannot run in place
-        cv.bilateralFilter(a, b, 7, sigma, sigma, cv.BORDER_DEFAULT);
-        [a, b] = [b, a];
-      }
+      // 1. Edge-preserving smoothing (fur, grass, skin texture). v5: FIXED, the same for every detail level. Detail only
+      //    lowers thresholds below, and on one fixed input every later stage is monotone in its threshold, so the lines
+      //    at detail d+1 contain the lines at d: ink can only rise with detail. (v4 varied sigma and used 2 passes at
+      //    detail <= 4; that moved edges, washed out colour edges and gave dips at 3->4 and a 5x cliff at 4->5.)
+      const SIGMA = 90;                                                      // = v4 sigma at detail 5
+      const a = M(new cv.Mat());
+      cv.bilateralFilter(rgb, a, 7, SIGMA, SIGMA, cv.BORDER_DEFAULT);        // bilateral cannot run in place
       const gray = M(new cv.Mat());
       cv.cvtColor(a, gray, cv.COLOR_RGB2GRAY);
       const g = M(new cv.Mat());
@@ -262,7 +262,9 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
       if (s.style !== 'outline') {
         // 2b. Adaptive threshold: dark strokes relative to their neighbourhood (sketch look)
         const th = M(new cv.Mat());
-        const C = 4 + (10 - detail) * 1.2;                                   // higher C -> fewer pixels
+        // Higher C -> fewer pixels. v5: whole steps 14..5. OpenCV rounds C to an integer for 8-bit input, so v4's
+        // 4 + 1.2*(10 - detail) jumped 10 -> 8 at detail 5 -> 6 (a 1.4-1.9x ink step). Detail 1..5 are unchanged.
+        const C = 5 + (10 - detail);
         cv.adaptiveThreshold(g, th, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 9, C);
         cv.bitwise_or(lines, th, lines);
       }
@@ -325,9 +327,10 @@ Notes for implementers (each one checked in a test run):
 - `new Uint8ClampedArray(out.data)` **copies** the bytes. That matters because `out.data` is a view into Wasm memory that becomes invalid after `delete()` or after memory growth.
 - `labels.data32S`, `lines.data` and `hist.data32F` are also live views into Wasm memory. They are safe in their loops only because no OpenCV allocation happens inside them.
 - `isDeleted()` exists on Mats in this build (tested: `false` before and `true` after `delete()`). Calling `delete()` twice throws `BindingError: Mat instance already deleted`, which is why the `finally` block checks first.
+- **v5 changes from v4** (2026-12-03, Vera's gate: ink fell when Detail rose). (1) The bilateral filter is **fixed** at σ 90, 1 pass, for every detail level. In v4, σ = 40 + 10·(10 − detail) with 2 passes at detail ≤ 4 moved the edges at every step and washed out the colour edge of the cat. The UI sweep (sample-pet, outline, thickness 3) went 0.37 0.38 0.49 **0.38 → 2.06** … 2.48 %: a dip at 3→4 and a ×5.4 cliff at 4→5. pet/both dipped 0.73 → 0.65 and landscape/outline 1.93 → 1.87. Why this guarantees monotonicity: on one fixed smoothed image, lower Canny thresholds give a superset of edges, a lower `C` gives a superset of sketch pixels, and OR, `MORPH_CLOSE` and `dilate` are increasing operators. A lower `minArea` keeps a superset, because a kept component can only grow. Linear upscale + threshold is monotone. So the lines at detail d+1 contain those at d, for any photo, as long as every threshold is non-increasing in detail (keep it that way). (2) Adaptive `C` = 5 + (10 − detail). For 8-bit input OpenCV uses an integer `C` (❓ cause inferred from the measured step, not read in the source), so v4's 4 + 1.2·(10 − detail) went 10 → 8 at detail 5→6, a ×1.4–1.9 sketch step. Detail 1–5 are unchanged, so the portrait preset is unchanged. **Measured (🧪 Chromium 158):** 63/63 sweeps non-decreasing, max neighbour step ×1.41. Presets: only pet (detail 6) moved, by −0.2 to −1.1 pp; the real photos stay at 5.8–20.9 % and the fixtures at 2.04–2.75 %. Preview (800) / full (1600) ink ratio 1.000 over 120 settings. Live Mat/MatVector handles: 0 after 108 jobs (2556 created; 3 styles × maxSide 2000/800/300 × 4 details × 3 inputs, incl. alpha) and 0 after 4 injected errors. Heap flat at 128 MiB (harness). Detail ≤ 4 jobs are also faster (one bilateral pass instead of two).
 - **v4 changes from v3** (2026-12-03, measured below): (1) fixed analysis size 800 px, then upscale to the output size; (2) colour edges from Canny on Lab a/b; (3) landscape preset outline 5 / 3; (4) OpenCV errors carry `name 'OpenCVError'`, `kind 'opencv'`, with a fallback message if `exceptionFromPtr` fails; (5) the alpha `MatVector` is deleted right after use. **Why:** at 1600×1200 the v3 presets gave only 0.34–0.98 % ink on the test fixtures (the cat's body, legs and tail were lost) while the 800 px preview gave 0.88–2.33 %, i.e. the preview was 1.7–4.3× darker than the saved page. Two causes: every filter size (bilateral d 7, median 5, block 9, kernels, thickness) is in pixels, so the drawing changed with resolution and soft edges fell below the Canny thresholds at high resolution; and an orange cat on a grey wall has almost the same luminance on both sides, so grey-only Canny cannot see the body outline.
 - **v4 measured (🧪 real `public/cv-worker.js` + `engine.js`, Chromium 158, 2026-12-03):** fixtures 1600×1200, presets pet / portrait / landscape: sample-pet 0.46 / 0.46 / 0.34 → **2.12 / 2.04 / 2.06 %**, sample-landscape 0.72 / 0.98 / 0.55 → **2.15 / 2.75 / 2.15 %**; preview (800) / full ink ratio over 60 settings per fixture: v3 1.68–4.32 → **v4 1.00 for every setting**. `tests/` spec 03: 24/24 pass. Live Mat/MatVector handles after every job (3 styles × maxSide 2000/800/300, alpha input, injected OpenCV error): **0** (254 created). Heap flat 128 MiB over 40 × 12 MP jobs (harness). Full 1600 px jobs: 330–540 ms → 160–180 ms. Detail and thickness sweeps stay monotonic (tables below). The fixtures are simple cartoons, so 2.0–2.8 % is a complete outline with no noise; the clouds (very soft edges) and the whiskers (white on a light face, < 1 px at 800) are still not drawn.
-- **Detail 10 on texture (baboon, `both`) gives 48 % ink.** Decision (Iris, v4): **not capped** in the pipeline. A cap would break "ink rises with detail", and it is an explicit user choice; every preset stays at 5.8–20.9 % on the real photos. The UI may hint "Very dark page: try less detail" above ~35 % (proposal for Wren).
+- **Detail 10 on texture (baboon, `both`) gives 48 % ink** (v4, thickness 1; v5: 36.8 % at thickness 1 in the harness sweep, 50.7 % at thickness 3). Decision (Iris, v4): **not capped** in the pipeline. A cap would break "ink rises with detail", and it is an explicit user choice; every preset stays at 5.8–20.9 % on the real photos. The UI may hint "Very dark page: try less detail" above ~35 % (proposal for Wren).
 - **v3 changes from v2** (each measured, see below): the `LineArt` API and presets; `MORPH_CLOSE` before speck removal; compositing transparent pixels over white; the median from `cv.calcHist` instead of a per-pixel JS loop; readable errors.
 - **Memory (TESTED, v3):** a Proxy over `cv` counted every Mat/MatVector the pipeline created against every `delete()`. The result was **0 live handles after every job**, including a job that failed mid-pipeline on an injected OpenCV exception. `cv.HEAPU8.length` stayed flat over 30 repeated 12 MP → 2000 px jobs and 30 repeated 512 px jobs. Note: the first 12 MP input grows the heap from 128 MiB to 256 MiB, which then stays flat (Forge's budget, docs/02 §2.2). (v2: 40 × 12 MP jobs at 128 MiB through the docs/02 worker.)
 - **Speed** (headless Chromium in this container, so treat these as relative numbers only): 512–868 px photos took 34–98 ms per job; a synthetic 4000×3000 input → 2000×1500 took 0.65 s; the same with `maxSide: 800` took 0.16 s (useful for slider previews).
@@ -339,23 +342,23 @@ Notes for implementers (each one checked in a test run):
 
 | UI control | Parameters it drives | Measured effect (v3 test run) |
 |---|---|---|
-| **Detail level** (1–10) | Canny thresholds = median × (1.5 − 0.1·detail); adaptive `C` = 4 + 1.2·(10 − detail); bilateral σ = 40 + 10·(10 − detail) and 2 passes when detail ≤ 4; speck `minArea` = (11 − detail)·area/100000 + 4 | **v4** (thickness 1, detail 1–10, 7 images × 3 styles through the real worker): monotonic in **18 of 21** sweeps. The 3 dips are all at detail 3→4 on the synthetic fixtures (−0.02 to −0.05 pp, outline/both), the same 2-pass-smoothing effect as in v3. Baboon `both`: 2.3 → 3.3 → 4.6 → 6.9 → 14.3 → 20.2 → 25.7 → 31.7 → 39.0 → 48.1 %. Known gap: at detail ≤ 4 the cat's body outline on sample-pet disappears again (0.16–0.21 % outline), because two bilateral passes with σ ≥ 100 wash out the colour edge. **v3:** Ink rises monotonically with detail in **41 of 42** sweeps (7 images × 3 styles, plus the thickness sweeps). Example (baboon, `both`, thickness 1): 1.9 → 2.9 → 4.2 → 6.3 → 13.3 → 18.9 → 23.7 → 29.1 → 35.3 → 42.0 % for detail 1–10. The exception is synthetic fur in outline mode, which is flat at 0.46–0.48 % with a 0.01 pp dip at detail 2→4: the thresholds sit at their floor and only the 2-pass smoothing shifts the outline. On a clean graphic (synthetic shapes, outline) detail ≥ 6 adds nothing (0.592 % flat), because there are no more edges to find. |
+| **Detail level** (1–10) | **v5:** Canny thresholds = median × (1.5 − 0.1·detail); adaptive `C` = 5 + (10 − detail) (whole steps 14…5); speck `minArea` = (11 − detail)·area/100000 + 4. Bilateral is **fixed** (σ = 90, 1 pass) and does not depend on detail. (v4: `C` = 4 + 1.2·(10 − detail); σ = 40 + 10·(10 − detail), 2 passes when detail ≤ 4.) | **v5** (🧪 detail 1–10, 7 images × 3 styles × thickness 1/3/5 = 63 sweeps at 800 px): non-decreasing in **63 of 63**, largest step between neighbouring levels ×1.41 (v4: 3 dips and steps up to ×5.35). Thickness 3: sample-pet outline 1.30 → 1.52 → 1.59 → 1.79 → 2.06 → 2.12 → 2.15 → 2.26 → 2.33 → 2.55 %; baboon `both` 9.9 → 12.1 → 15.2 → 18.6 → 22.0 → 26.6 → 31.6 → 37.4 → 43.7 → 50.7 %. Lower detail now removes texture only through the thresholds and `minArea`, so detail 1 is less sparse than in v4 (baboon outline t3 4.7 % vs 2.0 %); a judgement call for the contact sheet. **v4** (thickness 1, detail 1–10, 7 images × 3 styles through the real worker): monotonic in **18 of 21** sweeps. The 3 dips are all at detail 3→4 on the synthetic fixtures (−0.02 to −0.05 pp, outline/both), the same 2-pass-smoothing effect as in v3. Baboon `both`: 2.3 → 3.3 → 4.6 → 6.9 → 14.3 → 20.2 → 25.7 → 31.7 → 39.0 → 48.1 %. Known gap: at detail ≤ 4 the cat's body outline on sample-pet disappears again (0.16–0.21 % outline), because two bilateral passes with σ ≥ 100 wash out the colour edge. *(Fixed in v5: 1.30–1.79 % at detail 1–4.)* **v3:** Ink rises monotonically with detail in **41 of 42** sweeps (7 images × 3 styles, plus the thickness sweeps). Example (baboon, `both`, thickness 1): 1.9 → 2.9 → 4.2 → 6.3 → 13.3 → 18.9 → 23.7 → 29.1 → 35.3 → 42.0 % for detail 1–10. The exception is synthetic fur in outline mode, which is flat at 0.46–0.48 % with a 0.01 pp dip at detail 2→4: the thresholds sit at their floor and only the 2-pass smoothing shifts the outline. On a clean graphic (synthetic shapes, outline) detail ≥ 6 adds nothing (0.592 % flat), because there are no more edges to find. |
 | **Line thickness** (1–5) | `dilate` with an ellipse kernel of thickness × thickness **in analysis pixels** (long edge ≤ 800), applied while lines are white, then scaled with the image | v4: baboon, detail 5, outline 5.6 → 9.5 → 12.1 → 17.6 → 20.1 %; sample-pet detail 6 outline t1/3/5: 0.86 / 2.12 / 3.69 % at both 800 and 1600 px. v3: Monotonic in all 21 sweeps. Baboon, detail 5, outline: 4.4 → 7.7 → 10.0 → 14.7 → 16.9 %. |
 | **Style** | `outline` = Canny only; `sketch` = adaptive threshold only; `both` = OR of the two | Outline gives clean contours. Sketch adds shading strokes (fur, hair). Both is the darkest. |
 | **Max resolution** (`maxSide`, not a UI slider) | `cv.resize` target for the long edge (the output size), default 2000 | Since v4 it changes only the output size, not the drawing: the 12 MP upscaled baboon gives 13.67 % at 2000 and 13.71 % at 4000 (v2: almost blank at 4000). |
 
-**Presets (v4, measured ink at preset values; the target band is 3–20 % on photos, 2–25 % in Vera's spec 03; v3 in brackets):**
+**Presets (v5 = v4 except the pet column, which is detail 6 and so uses the fixed σ 90 instead of 80; measured ink at preset values; the target band is 3–20 % on photos, 2–25 % in Vera's spec 03; v4 pet / v3 in brackets):**
 
 | Image | pet (outline 6 / 3) | portrait (both 5 / 2) | landscape (outline 5 / 3; v3 6 / 2) |
 |---|---|---|---|
-| baboon (fur) | 16.6 % (13.8) | 19.0 % (17.5) | 12.1 % (10.8) |
-| messi5 (person) | 14.4 % (10.5) | 14.3 % (11.9) | 12.6 % (8.1) |
-| home (building, sky) | 12.6 % (10.8) | 14.5 % (13.3) | 11.2 % (8.4) |
-| building (trees) | 14.4 % (13.5) | 20.9 % (20.0) | 13.2 % (9.9) |
-| fruits (low contrast) | 8.5 % (4.8) | 6.8 % (5.0) | 5.8 % (3.6) |
+| baboon (fur) | 15.5 % (16.6 / 13.8) | 19.0 % (17.5) | 12.1 % (10.8) |
+| messi5 (person) | 14.0 % (14.4 / 10.5) | 14.3 % (11.9) | 12.6 % (8.1) |
+| home (building, sky) | 12.4 % (12.6 / 10.8) | 14.5 % (13.3) | 11.2 % (8.4) |
+| building (trees) | 14.0 % (14.4 / 13.5) | 20.9 % (20.0) | 13.2 % (9.9) |
+| fruits (low contrast) | 8.2 % (8.5 / 4.8) | 6.8 % (5.0) | 5.8 % (3.6) |
 
-| sample-pet.jpg 1600×1200 (synthetic) | 2.12 % (0.46) | 2.04 % (0.46) | 2.06 % (0.34) |
-| sample-landscape.jpg 1600×1200 (synthetic) | 2.15 % (0.72) | 2.75 % (0.98) | 2.15 % (0.55) |
+| sample-pet.jpg 1600×1200 (synthetic) | 2.12 % (2.12 / 0.46) | 2.04 % (0.46) | 2.06 % (0.34) |
+| sample-landscape.jpg 1600×1200 (synthetic) | 2.16 % (2.15 / 0.72) | 2.75 % (0.98) | 2.15 % (0.55) |
 
 The harness photos are ≤ 868 px, so for them v4 differs from v3 only by the colour edges and the landscape preset. Building/portrait (20.9 %) is just above the 3–20 % band. Pet moved from v2's suggested detail 4 to **6**, because detail 4 was too sparse with gappy outlines on the baboon. The preset values are a **judgement call**. They need a contact-sheet review by Sable/Wren on real pet, portrait and landscape photos, which these tests did not have.
 

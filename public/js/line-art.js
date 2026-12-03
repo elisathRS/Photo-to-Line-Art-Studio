@@ -5,6 +5,7 @@
 //                maxSide (optional, 256..4000, default 2000) }. The output is the input downscaled to long edge <= maxSide.
 // v4: lines are FOUND at a fixed analysis size (long edge <= ANALYSIS_SIDE = 800) and then scaled up to the output size,
 //     so an 800 px preview and a 2000 px page show the same drawing (same lines, same relative thickness and ink %).
+// v5: one fixed bilateral smoothing for every detail level, so ink never falls when Detail rises (see step 1).
 // Every cv.Mat / MatVector / kernel is registered with M() and deleted in `finally`. No imread/imshow (they need the DOM).
 (function (root) {
   'use strict';
@@ -81,14 +82,13 @@
         cv.add(fg, bg, rgb);
       }
 
-      // 1. Edge-preserving smoothing: lower detail -> stronger smoothing (fur, grass, skin texture)
-      const sigma = 40 + (10 - detail) * 10;                                 // 40..130
-      const passes = detail <= 4 ? 2 : 1;
-      let a = rgb, b = M(new cv.Mat());
-      for (let i = 0; i < passes; i++) {                                     // bilateral cannot run in place
-        cv.bilateralFilter(a, b, 7, sigma, sigma, cv.BORDER_DEFAULT);
-        [a, b] = [b, a];
-      }
+      // 1. Edge-preserving smoothing (fur, grass, skin texture). v5: FIXED, the same for every detail level. Detail only
+      //    lowers thresholds below, and on one fixed input every later stage is monotone in its threshold, so the lines
+      //    at detail d+1 contain the lines at d: ink can only rise with detail. (v4 varied sigma and used 2 passes at
+      //    detail <= 4; that moved edges, washed out colour edges and gave dips at 3->4 and a 5x cliff at 4->5.)
+      const SIGMA = 90;                                                      // = v4 sigma at detail 5
+      const a = M(new cv.Mat());
+      cv.bilateralFilter(rgb, a, 7, SIGMA, SIGMA, cv.BORDER_DEFAULT);        // bilateral cannot run in place
       const gray = M(new cv.Mat());
       cv.cvtColor(a, gray, cv.COLOR_RGB2GRAY);
       const g = M(new cv.Mat());
@@ -123,7 +123,9 @@
       if (s.style !== 'outline') {
         // 2b. Adaptive threshold: dark strokes relative to their neighbourhood (sketch look)
         const th = M(new cv.Mat());
-        const C = 4 + (10 - detail) * 1.2;                                   // higher C -> fewer pixels
+        // Higher C -> fewer pixels. v5: whole steps 14..5. OpenCV rounds C to an integer for 8-bit input, so v4's
+        // 4 + 1.2*(10 - detail) jumped 10 -> 8 at detail 5 -> 6 (a 1.4-1.9x ink step). Detail 1..5 are unchanged.
+        const C = 5 + (10 - detail);
         cv.adaptiveThreshold(g, th, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 9, C);
         cv.bitwise_or(lines, th, lines);
       }
