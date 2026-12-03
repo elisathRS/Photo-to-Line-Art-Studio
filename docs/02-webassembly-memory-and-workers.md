@@ -55,7 +55,7 @@ Memory budget for this app (8-bit images):
 | 12 MP phone photo (4000×3000) | 48 MB | 36 MB | 12 MB |
 | Downscaled to 2000×1500 | 12 MB | 9 MB | 3 MB |
 
-The pipeline in topic 1 holds about 10–12 Mats at once (estimate; some are single-channel). That is a few hundred MB at full 12 MP, versus well under 100 MB at 2000 px. **TESTED:** 40 consecutive jobs on a 4000×3000 input downscaled to 2000×1500 kept the heap at a flat 128 MiB, so it never needed to grow. If you leak just the RGBA + RGB Mats on every slider change, a 12 MP photo exhausts the 1 GiB heap in about 12 regenerations. Hence:
+The pipeline in topic 1 holds about 10–12 Mats at once (estimate; some are single-channel). That is a few hundred MB at full 12 MP, versus well under 100 MB at 2000 px. **TESTED:** 40 consecutive jobs on a 4000×3000 input downscaled to 2000×1500 kept the heap at a flat 128 MiB, so it never needed to grow. **Re-run 2026-12-03** with the revised docs/01 pipeline (which receives the full 12 MP image and resizes inside the heap): the heap grew **once** to 256 MiB on the first job, then stayed flat for all 40, a one-time peak and not a leak. The production worker (§2.4) downscales **before** the pipeline and stayed at a flat 128 MiB over 40 × 12 MP jobs. If you leak just the RGBA + RGB Mats on every slider change, a 12 MP photo exhausts the 1 GiB heap in about 12 regenerations. Hence:
 
 - **Downscale first** (default long edge 2000 px; offer 3000 px "print quality").
 - **Track and delete in `finally`** (the `M()` registry pattern in topic 1). Delete kernels (`getStructuringElement`, `cv.Mat.ones`) too.
@@ -75,6 +75,8 @@ MDN *Using Web Workers*:
 MDN `OffscreenCanvas`: "Rendering operations can also be run inside a worker context, allowing you to run some tasks in a separate thread and avoid heavy work on the main thread."
 
 A `bilateralFilter` with d=9 on a multi-megapixel image can take **hundreds of milliseconds to several seconds**. On the main thread that freezes scrolling, slider dragging and the webcam preview. In a worker, the UI stays responsive and can show a spinner and a Cancel button.
+
+> **v1 production code lives in `public/`** (see §2.4). The two code blocks in this section are the **reference snippets** that `docs/validation/harness/run-tests.sh` extracts and executes; they are kept unchanged so the harness stays a stable baseline. The production worker and `CvEngine` follow the same rules (readiness branch order, timeout ordering, terminate-and-respawn) and add stale-result dropping, a preview size, status events and typed errors.
 
 ### Architecture
 
@@ -187,3 +189,88 @@ Design rules:
 - **Webcam:** `getUserMedia` → `<video>` → `createImageBitmap(video)` on "Capture", then process the still. Don't run bilateral on every video frame.
 - `createImageBitmap(file, { imageOrientation: 'from-image' })` respects EXIF rotation for phone photos (default in current browsers).
 - The worker can also write to IndexedDB directly (MDN lists IndexedDB as available in workers). Keeping DB access on the main thread in one module (topic 3) is simpler to reason about, and the posted Blob is cheap.
+
+## 2.4 v1 production engine: `public/cv-worker.js` + `public/js/engine.js`
+
+Owner: Forge (`wasm-expert`). Contract with the pipeline: [decision 0001](decisions/0001-v1-build-ownership-and-worker-contract.md) (`self.LineArt.process(cv, imageData, settings) → ImageData`).
+
+### Files
+- `public/vendor/opencv-4.13.0/opencv.js`: the official file, 10,964,323 bytes, SHA-256 `63366510248adf3a7eddf3e793dd825404efb7df3749f4d6f8557c7fa4ca8aa0` (the same value `run-tests.sh` checks). **Never edited.** An upgrade means a new versioned folder, a new SHA-256 in the harness and a header check by Harbor.
+- `public/cv-worker.js`: a classic worker. It runs `importScripts('/vendor/opencv-4.13.0/opencv.js')`, then `importScripts('/js/line-art.js')`, then uses the tested readiness branch order. The ready promise resolves with `undefined`, **never with `cv`**: `cv` has a `then()` that resolves to itself, so `resolve(cv)` loops forever, just like `await cv`.
+- `public/js/engine.js`: an ES module exporting `CvEngine`, `EngineError` and `ENGINE_DEFAULTS`.
+
+### Worker pipeline (per job, one job at a time)
+1. Input: a `Blob`/`File` (decoded in the worker with `createImageBitmap(blob, {imageOrientation:'from-image'})`), a **transferred** `ImageBitmap`, or an `ImageData` (copied).
+2. Photos larger than 4096 px on the long edge are first shrunk by the browser (`createImageBitmap` `resizeQuality:'high'`). This keeps under canvas-area limits (Safari ❓ untested).
+3. `OffscreenCanvas` → `getImageData`, then `cv.resize(..., INTER_AREA)` to long edge ≤ `maxSide` (2000 full, 800 preview, hard cap 2000). Every Mat is deleted in `finally`.
+4. Blobs carry a `sourceKey`. The worker keeps **one** decoded ≤ 2000 px copy (≤ 12 MB), so slider re-runs and previews skip the decode.
+5. `LineArt.process(cv, imageData, {...settings, maxSide})` → `ImageData` → `OffscreenCanvas.convertToBlob({type:'image/png'})`.
+6. There is no `imread`/`imshow`. Every `process` message gets exactly one reply: `done`, `error` or `skipped`.
+
+### Message protocol
+| Direction | Message |
+|---|---|
+| main → worker | `{type:'process', id, source, sourceKey?, settings, maxSide}` (an ImageBitmap goes in the transfer list) |
+| main → worker | `{type:'skip', id}`: drop a queued, not-yet-started (stale) job |
+| main → worker | `{type:'stats', id}` |
+| worker → main | `{type:'ready', ms, heapBytes}` |
+| worker → main | `{type:'load-error', message}`: opencv.js or line-art.js failed to load |
+| worker → main | `{type:'done', id, blob, width, height, ms, heapBytes, sourceWidth, sourceHeight}` |
+| worker → main | `{type:'error', id, kind, message}`, with `kind` ∈ `decode`, `input`, `opencv`, `pipeline`, `fatal` |
+| worker → main | `{type:'skipped', id}` / `{type:'stats', id, heapBytes, cachedSource}` |
+| worker → main | `{type:'fatal', message}`: Emscripten `abort()` via `cv.onAbort` (❓ not triggered in tests) |
+
+### `CvEngine` API (for Loom)
+```js
+import { CvEngine, EngineError } from './engine.js';
+const engine = new CvEngine({ onStatus }); // optional: workerUrl, loadTimeoutMs 30000, jobTimeoutMs 30000,
+                                           // maxSide 2000, previewMaxSide 800, recycleHeapBytes 512 MiB
+engine.addEventListener('status', (e) => e.detail); // { state, previous, reason, error, heapBytes }
+engine.state;                     // 'loading' | 'ready' | 'busy' | 'error'
+engine.heapBytes;                 // last reported cv.HEAPU8.length
+await engine.ready(timeoutMs);    // follows restarts; rejects on load failure or after timeoutMs
+const { blob, width, height, ms } = await engine.process(source, settings, { preview, maxSide, timeoutMs, supersede });
+engine.cancel();                  // terminate + respawn; pending jobs reject AbortError 'cancelled'
+engine.restart();                 // same, for "Reset engine" / "Retry"; then await engine.ready()
+engine.dispose();                 // terminate for good
+```
+- **Start early.** Construct the engine on page load, not on the first Generate.
+- **Sources:** `ImageBitmap`s are **transferred**, so they are unusable afterwards. Pass the original `File`/`Blob` for repeated runs: posting it is cheap, and its decode is cached in the worker.
+- **Stale dropping:** `supersede` defaults to `true`. A new job makes every older pending supersede-job reject at once with `StaleResultError`, and the worker skips those jobs if they haven't started. A job that is already running finishes, but its result is ignored. Use `supersede:false` for jobs that must all complete (batch, save). Debouncing (~250 ms) is the UI's job.
+- **Timeouts:** `jobTimeoutMs` counts from when the job is posted to a **ready** worker, so the time spent downloading opencv.js does not count. On timeout the engine removes the job first, rejects it with `TimeoutError 'Processing timed out'`, then restarts (the tested order from §2.3).
+- **Recycling:** after any `error` except `decode`/`input`, or when the heap passes `recycleHeapBytes`, the engine restarts the worker as soon as it is idle (status `loading` with reason `error`/`heap`). A worker `error`/`messageerror` event after ready counts as a crash: pending jobs reject with kind `crash`, and the engine respawns.
+- **Load watchdog:** after `loadTimeoutMs` the state becomes `error` (reason `load-timeout`), but the worker is kept, so a slow download can still finish and switch to `ready`.
+
+Status `reason` values: `start`, `cancel`, `restart`, `timeout`, `error`, `heap`, `crash` (with `loading`); `load-error`, `load-timeout`, `crash` (with `error`); `null` for `ready`/`busy`.
+
+Errors (all `instanceof EngineError`; switch on `.name`, then `.kind`):
+
+| `name` | `message` / `kind` | UI action (copy owned by Wren) |
+|---|---|---|
+| `StaleResultError` | kind `stale` | ignore silently |
+| `AbortError` | `'cancelled'`, kind = reason (`cancel`, `restart`, `timeout`, `disposed`…) | ignore silently |
+| `TimeoutError` | `'Processing timed out'`, kind `timeout` | case C: "taking too long" + Reset engine |
+| `TimeoutError` | `'OpenCV load timeout'`, kind `load-timeout` | case A: "didn't load" + Retry (`restart()`) |
+| `EngineError` | kind `load` | case A + Retry |
+| `EngineError` | kind `decode` | "This file type can't be opened here…" |
+| `EngineError` | kind `input`, `opencv`, `pipeline`, `crash`, `fatal` | generic failure + Try again; engine already recycles |
+
+### Tested (🧪, 2026-12-02, headless Chromium via pre-installed Playwright, served from `public/` by a static server)
+Stub pipeline (a scratch `line-art.js` with the same contract plus test hooks), **28/28 pass**:
+- ready in 418 ms;
+- 512 px job in 43 ms;
+- 12 MP Blob → 2000×1500 in 263 ms; preview 800×600 in 62 ms (cached decode);
+- `ImageBitmap` transferred (caller's `width` becomes 0); `ImageData` input works;
+- main-thread worst timer gap: 10 ms during a 12 MP job, 15 ms while the worker spun for 2 s;
+- `cancel()` rejected within 4 ms, and the new worker was ready 543 ms later;
+- timeout → `'Processing timed out'` → restart → next job OK;
+- 6 rapid jobs → 5 `StaleResultError` + 1 result, with the pipeline running only once;
+- OpenCV assertion → kind `opencv` with the readable message → recycle → next job OK;
+- decode failure → kind `decode` with no restart;
+- uncloneable settings → kind `input`; crash → kind `crash` → respawn;
+- `line-art.js` 404 → kind `load`; never-ready worker → `TimeoutError` at 800 ms;
+- **40 × 12 MP jobs (20 cached Blob, 20 transferred bitmaps): heap a flat 128 MiB, live `cv.Mat` count 0 after every job (206 created / 206 deleted).**
+
+Real `public/js/line-art.js` (Iris, SHA-256 `85557e76…316a` at test time), **10/10 pass**: 15 jobs (5 photos × 3 presets) strictly 0/255; 12 MP → 2000 px in 719 ms; heap a flat 128 MiB over 20 × 12 MP jobs.
+
+Not tested: Firefox, Safari, real devices, a real `abort()`, the behaviour at the 1 GiB cap (❓). The production code is **not** extracted by `run-tests.sh`; it needs its own app test in `tests/` (Vera).
