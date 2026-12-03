@@ -1443,6 +1443,14 @@ el.btnResetData.addEventListener('click', async () => {
   const ok = await confirmAlert({
     title: t('reset.title'), text: t('reset.text'), tip: t('reset.tip'), confirm: t('reset.confirm'), cancel: t('reset.cancel'), testid: 'reset-confirm',
     onConfirm: async ({ setStatus, button, cancelBtn }) => {
+      if (resetQueued) {
+        // The delete is already queued in db.js and finishes by itself. Never start a second one: just say so again.
+        cancelBtn.disabled = true;
+        setStatus('');
+        setStatus(`${t('reset.blocked')} ${t('reset.blockedQueued')}`, true);
+        button.focus();
+        return false;
+      }
       button.disabled = true; cancelBtn.disabled = true;
       button.textContent = t('reset.working');
       setStatus('');
@@ -1455,11 +1463,13 @@ el.btnResetData.addEventListener('click', async () => {
         resetQueued = true;
         setStatus(`${t('reset.blocked')} ${t('reset.blockedQueued')}`, true);
         button.textContent = t('button.tryAgain'); button.disabled = false; cancelBtn.disabled = true;
+        button.focus();
         return false;
       } catch (err) {
         state.resetPending = false;
         setStatus(t('reset.failed'), true);
         button.textContent = t('button.tryAgain'); button.disabled = false; cancelBtn.disabled = false;
+        button.focus();
         return false;
       }
     },

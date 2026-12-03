@@ -103,7 +103,11 @@ input[type="radio"]:focus-visible, input[type="file"]:focus-visible { box-shadow
 .btn-danger-quiet { background: var(--color-danger-soft); color: var(--color-danger-text); }
 .btn-small { min-height: var(--target-min); padding: 0 var(--space-4); font-size: var(--text-small); }
 .btn-block { width: 100%; }
-.btn-toggle[aria-pressed="true"] { background: var(--color-accent); color: var(--color-text-on-accent); }
+.btn-toggle[aria-pressed="true"],
+.btn-plain.btn-toggle[aria-pressed="true"]:hover:not(:disabled),
+.btn-plain.btn-toggle[aria-pressed="true"]:active:not(:disabled),
+.btn-plain.btn-toggle[aria-pressed="true"]:focus:not(:disabled) { background: var(--color-accent); color: var(--color-text-on-accent); }
+.btn-plain.btn-toggle[aria-pressed="true"]:hover:not(:disabled) { background: var(--color-accent-hover); }
 .busy-spinner { color: inherit; }
 @media (forced-colors: active) {
   .btn { border: 1px solid ButtonText; }
