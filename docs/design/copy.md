@@ -40,11 +40,12 @@ These labels appear in the "Button" column of the tables below. Loom keeps them 
 
 | Key | Text | Used for |
 |---|---|---|
-| `button.tryAgain` | Try again | Every retry (engine, save, camera busy, reset blocked, download) |
+| `button.tryAgain` | Try again | Every retry (engine, save, camera busy, reset blocked, download, `error.drawFailed`) |
 | `button.resetEngine` | Reset engine | `error.engineFailed`, `error.timeout`, Help |
 | `button.reload` | Reload | `error.dbUpgradeStuck`, `error.versionNewer`, `error.dbOpenFailed`, `error.dbClosed` |
 | `button.manageStorage` | Manage storage | `error.storageFull`, `storage.nearlyFull` |
-| `button.cancel` | Cancel | Every Cancel (dialogs, alerts, reading, working) |
+| `button.cancel` | Cancel | Every Cancel (dialogs, alerts, reading, working). Not the slow-engine-load chip: that uses `button.hide` |
+| `button.hide` | Hide | `engine.loadingSlow` chip. It only hides the chip; the engine keeps loading, so it must not say Cancel |
 | `button.save` | Save | Save and Rename dialogs (the page-level action is `adjust.save`, "Save page") |
 | `button.open` | Open | `save.success` toast action |
 | `button.undo` | Undo | `delete.undo` toast action |
@@ -134,7 +135,7 @@ Preset buttons set the sliders and style. A preset chip is selected only while D
 | Key | Kind | Text | Buttons |
 |---|---|---|---|
 | `engine.loading` | status (header chip) | Getting the drawing engine ready… | none |
-| `engine.loadingSlow` | status | Still loading. The first visit downloads about 11 MB. | Cancel |
+| `engine.loadingSlow` | status | Still loading. The first visit downloads about 11 MB. | Hide (`button.hide`) |
 | `engine.ready` | live announcement | Drawing engine ready | none |
 | `engine.waiting` | status near Generate | Waiting for the drawing engine… | none |
 | `work.inProgress` | status (indeterminate) | Drawing your page… | Cancel |
@@ -200,6 +201,7 @@ Each error has one primary button. "Details" (`button.details`) is a disclosure 
 | `error.engineTimeout` | A | banner | The drawing engine is taking too long to load. Check your connection and try again. | Try again |
 | `error.engineFailed` | C | inline | The drawing engine stopped. Reset it and try again. | Reset engine |
 | `error.timeout` | C | inline | This photo is taking too long. Try a smaller photo or reset the engine. | Reset engine |
+| `error.drawFailed` | opencv / pipeline error | inline in the preview area | We couldn't draw this photo with these settings. Try different settings or another photo. | Try again (`button.tryAgain`) |
 | `error.unsupportedFile` | decode | inline | This file can't be opened here. Choose a JPEG or PNG photo. | Choose photo |
 | `error.photoTooBig` | E | inline | This photo is too large to open. Choose a smaller one. | Choose photo |
 | `error.cameraDenied` | camera | inline | Camera access is off. Allow it in your browser settings, or choose a photo instead. | Choose photo |
@@ -224,6 +226,8 @@ Each error has one primary button. "Details" (`button.details`) is a disclosure 
 | `error.importFailed` | n/a | inline | (reserved, NOT used in v1: there is no import) That backup file can't be read. Choose a backup made by Line-Art Studio. | Choose file |
 
 `error.cameraDenied` and `error.cameraNone` appear inside the camera screen with the upload fallback right below; the camera screen never dead-ends.
+
+`error.drawFailed` is for an error from OpenCV or the pipeline on one photo with one set of settings. The engine is still healthy, so it never offers Reset engine. Reset engine appears only for `error.timeout` and `error.engineFailed`. Try again redraws with the current settings; the sliders and the other photo button stay usable, so the text's two suggestions are both one tap away.
 
 `error.dbBlocked` has no button because it fixes itself when the other tab closes. A silent 10 s timeout upgrades it to `error.dbUpgradeStuck` with Reload.
 
@@ -311,7 +315,7 @@ The line drawing is done by OpenCV, a well-known free library for working with i
 OpenCV was written in a language that browsers don't run directly. WebAssembly lets the browser run that code at close to native speed, safely, inside the page.
 
 **h2: Why the page never freezes (Web Worker)**
-Drawing the lines is heavy work. A Web Worker is a helper that does it in the background, so you can keep scrolling, renaming and browsing while a page is being drawn. If it gets stuck, Cancel or Reset engine starts a fresh helper.
+Drawing the lines is heavy work. A Web Worker is a helper that does it in the background, so you can keep scrolling, renaming and browsing while a page is being drawn. If it gets stuck, Reset engine starts a fresh helper.
 
 **h2: Where your pages are kept (IndexedDB)**
 Saved pages live in IndexedDB, a small database built into your browser. It keeps your library after you close the tab or restart your computer. It is stored only on this device and in this browser, so another browser or computer won't see it.

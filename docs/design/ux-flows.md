@@ -116,17 +116,22 @@ Rules:
 | State | When | What the user sees | Can the user do other things | Copy |
 |---|---|---|---|---|
 | Loading engine | First visit, from first paint | Small status chip in the header; Save and sliders disabled until ready; the preview area shows the original photo and `engine.waiting` | Yes: library, rename, print saved pages, change photo, Help | `engine.loading`, `engine.waiting` |
-| Loading, slow | after 8 s | Chip text changes; indeterminate or determinate bar if size is known | Same | `engine.loadingSlow` (Cancel hides the chip, nothing else; the engine keeps loading) |
+| Loading, slow | after 8 s | Chip text changes; indeterminate or determinate bar if size is known | Same | `engine.loadingSlow` (button `button.hide`, "Hide": hides the chip, nothing else; the engine keeps loading) |
 | Load timeout | 30 s without ready (docs/05 A) | Non-blocking banner at top (not an alert) | Same | `error.engineTimeout` + Try again |
 | Load failed | worker error / 404 / offline | Banner | Same | `error.engineLoad` or, when `navigator.onLine === false`, `error.engineLoadOffline`; Try again reloads the worker |
 | Ready | engine initialized | Chip hides after a short moment; live announcement | Yes | `engine.ready` |
 | Working | A generation takes more than 1 s | Indeterminate indicator over the preview, Cancel button | Yes, except Save | `work.inProgress` |
-| Cancelled | user pressed Cancel | Preview returns to the last good result (or original); toast | Yes | `work.cancelled` |
+| Cancelled | user pressed Cancel | Preview returns to the last good result (or original); sliders, Style and preset go back to that result's settings (Decision 1 below); toast | Yes | `work.cancelled` |
+| Draw failed | OpenCV or pipeline error for this photo and these settings; the engine is fine | Inline message in the preview area; the last good result stays visible if there is one | Yes (sliders, change photo, Help) | `error.drawFailed` + Try again (`button.tryAgain`). No Reset engine (Decision 2 below) |
 | Done | result arrives | Preview crossfades (instant under reduced motion); announce | Yes | `work.done` (live region only) |
 | Job timeout | job exceeds the timeout (docs/05 C) | Inline message in the preview area with one button | Yes (change photo, Help) | `error.timeout`; Reset engine terminates and respawns the worker, then retries once the engine is ready |
 | Engine crashed | worker `error`/`messageerror`/OOM (docs/05 C, D, E) | Inline message | Yes | `error.engineFailed` + Reset engine |
 
-Cancel at the load stage never cancels the download (nothing to cancel for the user); Cancel at the working stage cancels the job.
+The load chip's button is "Hide" (`button.hide`), not Cancel: it never cancels the download (nothing to cancel for the user). Cancel at the working stage cancels the job.
+
+**Decision 1: Cancel during drawing restores the settings.** When the user cancels a drawing, the Detail slider, Thickness slider, Style and preset selection go back to the settings of the drawing still on screen (the last good result). If there is no result yet, they go back to the entry defaults. Reason: Save stores what is shown, so the controls, the preview and the saved page must always agree. The restore is announced only by the existing `work.cancelled` toast; slider `aria-valuetext` updates silently. When Cancel disappears, focus moves to the control that held focus before the drawing started, else the Detail slider.
+
+**Decision 2: Reset engine is offered only for a timeout or a crash.** Reset engine appears only with `error.timeout` (case C) and `error.engineFailed` (crash, OOM). An OpenCV or pipeline error on one photo gets `error.drawFailed` with Try again, because the engine is healthy, so resetting it would not fix the problem and would only make the user wait for a restart. Help keeps its own Reset engine in the Trouble section.
 
 ### 3.6 Save to library (S3 to S1/S4)
 
@@ -214,6 +219,7 @@ Banner stacking: at most one banner at a time, in this priority: DB errors, engi
 | A | no ready signal in 30 s | banner | `error.engineTimeout` | Try again |
 | C | job timeout | inline on S3 | `error.timeout` | Reset engine |
 | C/D/E | worker crash or OOM | inline on S3 | `error.engineFailed` | Reset engine |
+| n/a | OpenCV or pipeline error on one photo; engine still healthy | inline on S3 | `error.drawFailed` | Try again |
 | F | `onblocked` during open or upgrade | banner | `error.dbBlocked` (auto-continues); after 10 s `error.dbUpgradeStuck` | Reload |
 | F | blocked during Reset app data | in dialog | `reset.blocked` | Try again |
 | G | `VersionError` | banner | `error.versionNewer` | Reload |
@@ -237,7 +243,7 @@ A "Details" disclosure under each error shows the technical message (not user-bl
 
 ### Focus order (Tab)
 
-- **Header on every view:** Help is the last header button, so it comes after the view's own header buttons and before the content (S3: Start over, Original, Help; S4: Back, More, Help; S2: Close camera, Help). The engine chip's Cancel (only when shown) follows Help.
+- **Header on every view:** Help is the last header button, so it comes after the view's own header buttons and before the content (S3: Start over, Original, Help; S4: Back, More, Help; S2: Close camera, Help). The engine chip's Hide button (only when shown) follows Help.
 - **S1:** Skip to content, wordmark link, New page, Help, then banners (if any; a banner is in DOM before the grid so errors are found early), then Choose photo and Use camera (empty) or Use camera and then the grid cards in order (card link, then its More button), then footer links How it works and Resources.
 - **S1 (under 480 px):** the same order; New page and Help are icon-only, with aria-labels. The status chip row follows the header.
 - **S2:** Close camera (header row above the frame), video (not focusable), Take photo, Choose photo instead. After capture: Retake, Use this photo.
