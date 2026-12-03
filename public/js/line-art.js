@@ -3,18 +3,22 @@
 //   LineArt.process(cv, imageData, settings) -> new ImageData, black (0) lines on white (255), alpha 255, strictly binary.
 //   settings = { detail 1..10, thickness 1..5, style 'outline'|'sketch'|'both', preset 'pet'|'portrait'|'landscape'|null,
 //                maxSide (optional, 256..4000, default 2000) }. The output is the input downscaled to long edge <= maxSide.
+// v4: lines are FOUND at a fixed analysis size (long edge <= ANALYSIS_SIDE = 800) and then scaled up to the output size,
+//     so an 800 px preview and a 2000 px page show the same drawing (same lines, same relative thickness and ink %).
 // Every cv.Mat / MatVector / kernel is registered with M() and deleted in `finally`. No imread/imshow (they need the DOM).
 (function (root) {
   'use strict';
 
   const STYLES = ['outline', 'sketch', 'both'];
   const DEFAULTS = Object.freeze({ detail: 5, thickness: 2, style: 'outline', preset: null, maxSide: 2000 });
+  const ANALYSIS_SIDE = 800;   // every filter size below (bilateral d, median, block, kernels, thickness) is in these pixels
+  const CHROMA_K = 0.4;        // colour-edge thresholds = luminance thresholds x this (Lab a/b have a smaller range)
 
   // Starting values for each subject type. The UI fills its sliders from these; explicit settings override them.
   const PRESETS = Object.freeze({
     pet:       Object.freeze({ detail: 6, thickness: 3, style: 'outline' }),
     portrait:  Object.freeze({ detail: 5, thickness: 2, style: 'both' }),
-    landscape: Object.freeze({ detail: 6, thickness: 2, style: 'outline' }),
+    landscape: Object.freeze({ detail: 5, thickness: 3, style: 'outline' }),
   });
 
   const clampInt = (v, lo, hi, dflt) => {
@@ -54,6 +58,13 @@
         cv.resize(src, small, new cv.Size(Math.max(1, Math.round(src.cols * scale)), Math.max(1, Math.round(src.rows * scale))), 0, 0, cv.INTER_AREA);
         src = small;
       }
+      const outW = src.cols, outH = src.rows;                                // the size of the returned page
+      const aScale = Math.min(1, ANALYSIS_SIDE / Math.max(outW, outH));
+      if (aScale < 1) {                                                      // analysis copy: resolution-independent lines
+        const work = M(new cv.Mat());
+        cv.resize(src, work, new cv.Size(Math.max(1, Math.round(outW * aScale)), Math.max(1, Math.round(outH * aScale))), 0, 0, cv.INTER_AREA);
+        src = work;
+      }
       const rgb = M(new cv.Mat());
       cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB);                              // bilateralFilter needs 1 or 3 channels
 
@@ -61,6 +72,7 @@
       const rgba = M(new cv.MatVector());
       cv.split(src, rgba);
       const alpha = M(rgba.get(3));
+      rgba.delete();                                                         // the 4 planes are not needed any more
       if (cv.minMaxLoc(alpha).minVal < 255) {
         const a3 = M(new cv.Mat()), fg = M(new cv.Mat()), bg = M(new cv.Mat());
         cv.cvtColor(alpha, a3, cv.COLOR_GRAY2RGB);
@@ -82,7 +94,7 @@
       const g = M(new cv.Mat());
       cv.medianBlur(gray, g, 5);                                             // flatten leftover texture, keep edges
 
-      const lines = M(cv.Mat.zeros(g.rows, g.cols, cv.CV_8UC1));             // white lines on black
+      let lines = M(cv.Mat.zeros(g.rows, g.cols, cv.CV_8UC1));             // white lines on black
       if (s.style !== 'sketch') {
         // 2a. Canny with thresholds derived from the median brightness ("auto Canny"); median via calcHist
         const vec = M(new cv.MatVector()); vec.push_back(g);
@@ -96,6 +108,17 @@
         const edges = M(new cv.Mat());
         cv.Canny(g, edges, lo, hi, 3, true);
         cv.bitwise_or(lines, edges, lines);
+        // 2a'. Colour edges: Canny on the Lab a/b planes finds boundaries that have the same brightness on both sides
+        //      (an orange cat on a grey wall), which luminance Canny cannot see.
+        const cm = M(new cv.Mat()), lab = M(new cv.Mat()), planes = M(new cv.MatVector());
+        cv.medianBlur(a, cm, 5);
+        cv.cvtColor(cm, lab, cv.COLOR_RGB2Lab);
+        cv.split(lab, planes);
+        for (let c = 1; c <= 2; c++) {
+          const plane = M(planes.get(c)), ce = M(new cv.Mat());
+          cv.Canny(plane, ce, lo * CHROMA_K, hi * CHROMA_K, 3, true);
+          cv.bitwise_or(lines, ce, lines);
+        }
       }
       if (s.style !== 'outline') {
         // 2b. Adaptive threshold: dark strokes relative to their neighbourhood (sketch look)
@@ -124,6 +147,13 @@
         const kern = M(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(thickness, thickness)));
         cv.dilate(lines, lines, kern, new cv.Point(-1, -1), 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
       }
+      // 6. Back to the output size. Linear interpolation + threshold keeps curves smooth; widths scale with the image.
+      if (lines.cols !== outW || lines.rows !== outH) {
+        const up = M(new cv.Mat());
+        cv.resize(lines, up, new cv.Size(outW, outH), 0, 0, cv.INTER_LINEAR);
+        cv.threshold(up, up, 127, 255, cv.THRESH_BINARY);
+        lines = up;
+      }
       cv.bitwise_not(lines, lines);                                          // black lines on white paper
       const out = M(new cv.Mat());
       cv.cvtColor(lines, out, cv.COLOR_GRAY2RGBA);
@@ -131,14 +161,21 @@
       return new ImageData(new Uint8ClampedArray(out.data), out.cols, out.rows);
     } catch (err) {
       // OpenCV throws C++ exceptions as numbers (pointers); turn them into readable Errors for the worker.
-      if (typeof err === 'number' && typeof cv.exceptionFromPtr === 'function') throw new Error(cv.exceptionFromPtr(err).msg);
+      if (typeof err === 'number') {
+        let msg = 'OpenCV error ' + err;
+        try { if (typeof cv.exceptionFromPtr === 'function') msg = cv.exceptionFromPtr(err).msg || msg; } catch (_) { /* keep fallback */ }
+        const e = new Error(msg);
+        e.name = 'OpenCVError';
+        e.kind = 'opencv';                                                   // cv-worker.js keeps an existing kind
+        throw e;
+      }
       throw err;
     } finally {
       for (const m of mats) if (!m.isDeleted()) m.delete();
     }
   }
 
-  root.LineArt = Object.freeze({ PRESETS, DEFAULTS, clampSettings, process });
+  root.LineArt = Object.freeze({ PRESETS, DEFAULTS, ANALYSIS_SIDE, clampSettings, process });
   // v2 name, still called by the docs/02 worker snippet and the validation harness.
   root.lineArt = function lineArt(cv, imageData, settings) { return process(cv, imageData, settings); };
 })(typeof self !== 'undefined' ? self : globalThis);

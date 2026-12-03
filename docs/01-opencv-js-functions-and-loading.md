@@ -98,22 +98,25 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
 
 ## 1.3 The line-art pipeline
 
-> **Status: TESTED (v3, 2026-12-02).** The code below **is** `public/js/line-art.js`, verbatim; keep the two identical. It was executed in headless Chromium 158 against the official `https://docs.opencv.org/4.13.0/opencv.js` (SHA-256 `63366510…8aa0`), loaded with `importScripts` in a classic Web Worker exactly as the worker contract says ([decision 0001](decisions/0001-v1-build-ownership-and-worker-contract.md)). The validation harness extracts it from this file (the block containing `function lineArt(`). "Tested" means: it runs without errors, frees every Mat, returns a strictly black-and-white image of the expected size, and responds to the sliders as documented. Whether the drawings look good enough for a coloring book is a visual judgement; see the contact sheet.
+> **Status: TESTED (v4, 2026-12-03; v3 2026-12-02).** The code below **is** `public/js/line-art.js`, verbatim; keep the two identical. It was executed in headless Chromium 158 against the official `https://docs.opencv.org/4.13.0/opencv.js` (SHA-256 `63366510…8aa0`), loaded with `importScripts` in a classic Web Worker exactly as the worker contract says ([decision 0001](decisions/0001-v1-build-ownership-and-worker-contract.md)). The validation harness extracts it from this file (the block containing `function lineArt(`). "Tested" means: it runs without errors, frees every Mat, returns a strictly black-and-white image of the expected size, and responds to the sliders as documented. Whether the drawings look good enough for a coloring book is a visual judgement; see the contact sheet.
 
 ```
  photo (RGBA, CV_8UC4)
    │ clampSettings                                                  ← bad input never reaches OpenCV
-   │ downscale long edge ≤ maxSide (default 2000; cv.resize, INTER_AREA) ← memory / speed
+   │ downscale long edge ≤ maxSide (default 2000; cv.resize, INTER_AREA) ← memory / speed; this is the OUTPUT size
+   │ analysis copy: long edge ≤ ANALYSIS_SIDE = 800 (INTER_AREA)    ← v4: lines are found at a fixed scale
    │ cvtColor RGBA2RGB; if any alpha < 255, composite over white    ← transparent PNGs would otherwise turn black
    │ bilateralFilter d=7, σ=40..130, 1–2 passes                     ← "smooth textures, keep edges"
    │ cvtColor RGB2GRAY
    │ medianBlur 5                                                   ← flatten leftover texture before edge detection
    ├── Canny(lo, hi), thresholds from the median brightness (calcHist) → white outline lines   [style outline|both]
+   ├── + Canny on Lab a/b of the median-blurred colour image, thresholds × 0.4 → colour edges   [style outline|both] (v4)
    └── adaptiveThreshold(MEAN_C, THRESH_BINARY_INV, block 9, C)          → white sketch lines    [style sketch|both]
    │ bitwise_or                                       → combined white-on-black line map
    │ morphologyEx MORPH_CLOSE, 3×3 ellipse            ← close 1-px gaps (new in v3)
    │ connectedComponentsWithStats → drop blobs < minArea px            ← remove specks
-   │ dilate(ellipse k×k)                              ← LINE THICKNESS
+   │ dilate(ellipse k×k)                              ← LINE THICKNESS (in analysis pixels)
+   │ resize to the output size (INTER_LINEAR) + threshold 127  ← v4: back to maxSide size, smooth curves, stays binary
    │ bitwise_not                                      → black lines on white paper
    ▼ CV_8UC1 → GRAY2RGBA → new ImageData (copied out of the Wasm heap) → the worker encodes the PNG
 ```
@@ -124,9 +127,10 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
 
 | Member | Meaning |
 |---|---|
-| `LineArt.process(cv, imageData, settings)` | Returns a **new** `ImageData`: black (0) lines on white (255), alpha 255, strictly binary. Size = input downscaled so the long edge ≤ `maxSide` (never upscaled). Throws `Error('OpenCV is not ready')`, `Error('Invalid image data')`, or an `Error` whose message is the readable OpenCV text (numeric OpenCV exceptions are converted with `cv.exceptionFromPtr`). Every Mat is deleted in `finally`, also on error. The input `imageData` is not modified. |
+| `LineArt.process(cv, imageData, settings)` | Returns a **new** `ImageData`: black (0) lines on white (255), alpha 255, strictly binary. Size = input downscaled so the long edge ≤ `maxSide` (never upscaled beyond the input). Internally the lines are found at long edge ≤ `ANALYSIS_SIDE` (800) and scaled back up, so **any output ≥ 800 px is the same drawing** (same ink %, ±0). Throws `Error('OpenCV is not ready')`, `Error('Invalid image data')`, or, for a numeric OpenCV exception, an `Error` with `name: 'OpenCVError'`, `kind: 'opencv'` and the readable text from `cv.exceptionFromPtr` (fallback `'OpenCV error <ptr>'`). Every Mat is deleted in `finally`, also on error. The input `imageData` is not modified. |
 | `LineArt.clampSettings(settings)` | Always returns a complete `{ detail, thickness, style, preset, maxSide }`. Any field that is missing or invalid comes from the preset if one is given, otherwise from `DEFAULTS`. Numbers are rounded and clamped. The style `'contour'` (the v2 name) is accepted as `'outline'`. |
-| `LineArt.PRESETS` | `pet: { detail: 6, thickness: 3, style: 'outline' }`, `portrait: { detail: 5, thickness: 2, style: 'both' }`, `landscape: { detail: 6, thickness: 2, style: 'outline' }`. Frozen. |
+| `LineArt.PRESETS` | `pet: { detail: 6, thickness: 3, style: 'outline' }`, `portrait: { detail: 5, thickness: 2, style: 'both' }`, `landscape: { detail: 5, thickness: 3, style: 'outline' }` (v4; was 6 / 2). Frozen. |
+| `LineArt.ANALYSIS_SIDE` | `800`: the long edge at which lines are found. The engine's preview size should be ≥ this, so the preview equals the saved page. |
 | `LineArt.DEFAULTS` | `{ detail: 5, thickness: 2, style: 'outline', preset: null, maxSide: 2000 }` |
 | `lineArt(cv, imageData, settings)` | v2 global name, same as `process`. Kept for the docs/02 worker snippet and the validation harness. |
 
@@ -138,18 +142,22 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
 //   LineArt.process(cv, imageData, settings) -> new ImageData, black (0) lines on white (255), alpha 255, strictly binary.
 //   settings = { detail 1..10, thickness 1..5, style 'outline'|'sketch'|'both', preset 'pet'|'portrait'|'landscape'|null,
 //                maxSide (optional, 256..4000, default 2000) }. The output is the input downscaled to long edge <= maxSide.
+// v4: lines are FOUND at a fixed analysis size (long edge <= ANALYSIS_SIDE = 800) and then scaled up to the output size,
+//     so an 800 px preview and a 2000 px page show the same drawing (same lines, same relative thickness and ink %).
 // Every cv.Mat / MatVector / kernel is registered with M() and deleted in `finally`. No imread/imshow (they need the DOM).
 (function (root) {
   'use strict';
 
   const STYLES = ['outline', 'sketch', 'both'];
   const DEFAULTS = Object.freeze({ detail: 5, thickness: 2, style: 'outline', preset: null, maxSide: 2000 });
+  const ANALYSIS_SIDE = 800;   // every filter size below (bilateral d, median, block, kernels, thickness) is in these pixels
+  const CHROMA_K = 0.4;        // colour-edge thresholds = luminance thresholds x this (Lab a/b have a smaller range)
 
   // Starting values for each subject type. The UI fills its sliders from these; explicit settings override them.
   const PRESETS = Object.freeze({
     pet:       Object.freeze({ detail: 6, thickness: 3, style: 'outline' }),
     portrait:  Object.freeze({ detail: 5, thickness: 2, style: 'both' }),
-    landscape: Object.freeze({ detail: 6, thickness: 2, style: 'outline' }),
+    landscape: Object.freeze({ detail: 5, thickness: 3, style: 'outline' }),
   });
 
   const clampInt = (v, lo, hi, dflt) => {
@@ -189,6 +197,13 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
         cv.resize(src, small, new cv.Size(Math.max(1, Math.round(src.cols * scale)), Math.max(1, Math.round(src.rows * scale))), 0, 0, cv.INTER_AREA);
         src = small;
       }
+      const outW = src.cols, outH = src.rows;                                // the size of the returned page
+      const aScale = Math.min(1, ANALYSIS_SIDE / Math.max(outW, outH));
+      if (aScale < 1) {                                                      // analysis copy: resolution-independent lines
+        const work = M(new cv.Mat());
+        cv.resize(src, work, new cv.Size(Math.max(1, Math.round(outW * aScale)), Math.max(1, Math.round(outH * aScale))), 0, 0, cv.INTER_AREA);
+        src = work;
+      }
       const rgb = M(new cv.Mat());
       cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB);                              // bilateralFilter needs 1 or 3 channels
 
@@ -196,6 +211,7 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
       const rgba = M(new cv.MatVector());
       cv.split(src, rgba);
       const alpha = M(rgba.get(3));
+      rgba.delete();                                                         // the 4 planes are not needed any more
       if (cv.minMaxLoc(alpha).minVal < 255) {
         const a3 = M(new cv.Mat()), fg = M(new cv.Mat()), bg = M(new cv.Mat());
         cv.cvtColor(alpha, a3, cv.COLOR_GRAY2RGB);
@@ -217,7 +233,7 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
       const g = M(new cv.Mat());
       cv.medianBlur(gray, g, 5);                                             // flatten leftover texture, keep edges
 
-      const lines = M(cv.Mat.zeros(g.rows, g.cols, cv.CV_8UC1));             // white lines on black
+      let lines = M(cv.Mat.zeros(g.rows, g.cols, cv.CV_8UC1));             // white lines on black
       if (s.style !== 'sketch') {
         // 2a. Canny with thresholds derived from the median brightness ("auto Canny"); median via calcHist
         const vec = M(new cv.MatVector()); vec.push_back(g);
@@ -231,6 +247,17 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
         const edges = M(new cv.Mat());
         cv.Canny(g, edges, lo, hi, 3, true);
         cv.bitwise_or(lines, edges, lines);
+        // 2a'. Colour edges: Canny on the Lab a/b planes finds boundaries that have the same brightness on both sides
+        //      (an orange cat on a grey wall), which luminance Canny cannot see.
+        const cm = M(new cv.Mat()), lab = M(new cv.Mat()), planes = M(new cv.MatVector());
+        cv.medianBlur(a, cm, 5);
+        cv.cvtColor(cm, lab, cv.COLOR_RGB2Lab);
+        cv.split(lab, planes);
+        for (let c = 1; c <= 2; c++) {
+          const plane = M(planes.get(c)), ce = M(new cv.Mat());
+          cv.Canny(plane, ce, lo * CHROMA_K, hi * CHROMA_K, 3, true);
+          cv.bitwise_or(lines, ce, lines);
+        }
       }
       if (s.style !== 'outline') {
         // 2b. Adaptive threshold: dark strokes relative to their neighbourhood (sketch look)
@@ -259,6 +286,13 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
         const kern = M(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(thickness, thickness)));
         cv.dilate(lines, lines, kern, new cv.Point(-1, -1), 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
       }
+      // 6. Back to the output size. Linear interpolation + threshold keeps curves smooth; widths scale with the image.
+      if (lines.cols !== outW || lines.rows !== outH) {
+        const up = M(new cv.Mat());
+        cv.resize(lines, up, new cv.Size(outW, outH), 0, 0, cv.INTER_LINEAR);
+        cv.threshold(up, up, 127, 255, cv.THRESH_BINARY);
+        lines = up;
+      }
       cv.bitwise_not(lines, lines);                                          // black lines on white paper
       const out = M(new cv.Mat());
       cv.cvtColor(lines, out, cv.COLOR_GRAY2RGBA);
@@ -266,14 +300,21 @@ The documented way to build a Mat from canvas `ImageData`. Use it in the worker.
       return new ImageData(new Uint8ClampedArray(out.data), out.cols, out.rows);
     } catch (err) {
       // OpenCV throws C++ exceptions as numbers (pointers); turn them into readable Errors for the worker.
-      if (typeof err === 'number' && typeof cv.exceptionFromPtr === 'function') throw new Error(cv.exceptionFromPtr(err).msg);
+      if (typeof err === 'number') {
+        let msg = 'OpenCV error ' + err;
+        try { if (typeof cv.exceptionFromPtr === 'function') msg = cv.exceptionFromPtr(err).msg || msg; } catch (_) { /* keep fallback */ }
+        const e = new Error(msg);
+        e.name = 'OpenCVError';
+        e.kind = 'opencv';                                                   // cv-worker.js keeps an existing kind
+        throw e;
+      }
       throw err;
     } finally {
       for (const m of mats) if (!m.isDeleted()) m.delete();
     }
   }
 
-  root.LineArt = Object.freeze({ PRESETS, DEFAULTS, clampSettings, process });
+  root.LineArt = Object.freeze({ PRESETS, DEFAULTS, ANALYSIS_SIDE, clampSettings, process });
   // v2 name, still called by the docs/02 worker snippet and the validation harness.
   root.lineArt = function lineArt(cv, imageData, settings) { return process(cv, imageData, settings); };
 })(typeof self !== 'undefined' ? self : globalThis);
@@ -284,33 +325,39 @@ Notes for implementers (each one checked in a test run):
 - `new Uint8ClampedArray(out.data)` **copies** the bytes. That matters because `out.data` is a view into Wasm memory that becomes invalid after `delete()` or after memory growth.
 - `labels.data32S`, `lines.data` and `hist.data32F` are also live views into Wasm memory. They are safe in their loops only because no OpenCV allocation happens inside them.
 - `isDeleted()` exists on Mats in this build (tested: `false` before and `true` after `delete()`). Calling `delete()` twice throws `BindingError: Mat instance already deleted`, which is why the `finally` block checks first.
+- **v4 changes from v3** (2026-12-03, measured below): (1) fixed analysis size 800 px, then upscale to the output size; (2) colour edges from Canny on Lab a/b; (3) landscape preset outline 5 / 3; (4) OpenCV errors carry `name 'OpenCVError'`, `kind 'opencv'`, with a fallback message if `exceptionFromPtr` fails; (5) the alpha `MatVector` is deleted right after use. **Why:** at 1600×1200 the v3 presets gave only 0.34–0.98 % ink on the test fixtures (the cat's body, legs and tail were lost) while the 800 px preview gave 0.88–2.33 %, i.e. the preview was 1.7–4.3× darker than the saved page. Two causes: every filter size (bilateral d 7, median 5, block 9, kernels, thickness) is in pixels, so the drawing changed with resolution and soft edges fell below the Canny thresholds at high resolution; and an orange cat on a grey wall has almost the same luminance on both sides, so grey-only Canny cannot see the body outline.
+- **v4 measured (🧪 real `public/cv-worker.js` + `engine.js`, Chromium 158, 2026-12-03):** fixtures 1600×1200, presets pet / portrait / landscape: sample-pet 0.46 / 0.46 / 0.34 → **2.12 / 2.04 / 2.06 %**, sample-landscape 0.72 / 0.98 / 0.55 → **2.15 / 2.75 / 2.15 %**; preview (800) / full ink ratio over 60 settings per fixture: v3 1.68–4.32 → **v4 1.00 for every setting**. `tests/` spec 03: 24/24 pass. Live Mat/MatVector handles after every job (3 styles × maxSide 2000/800/300, alpha input, injected OpenCV error): **0** (254 created). Heap flat 128 MiB over 40 × 12 MP jobs (harness). Full 1600 px jobs: 330–540 ms → 160–180 ms. Detail and thickness sweeps stay monotonic (tables below). The fixtures are simple cartoons, so 2.0–2.8 % is a complete outline with no noise; the clouds (very soft edges) and the whiskers (white on a light face, < 1 px at 800) are still not drawn.
+- **Detail 10 on texture (baboon, `both`) gives 48 % ink.** Decision (Iris, v4): **not capped** in the pipeline. A cap would break "ink rises with detail", and it is an explicit user choice; every preset stays at 5.8–20.9 % on the real photos. The UI may hint "Very dark page: try less detail" above ~35 % (proposal for Wren).
 - **v3 changes from v2** (each measured, see below): the `LineArt` API and presets; `MORPH_CLOSE` before speck removal; compositing transparent pixels over white; the median from `cv.calcHist` instead of a per-pixel JS loop; readable errors.
 - **Memory (TESTED, v3):** a Proxy over `cv` counted every Mat/MatVector the pipeline created against every `delete()`. The result was **0 live handles after every job**, including a job that failed mid-pipeline on an injected OpenCV exception. `cv.HEAPU8.length` stayed flat over 30 repeated 12 MP → 2000 px jobs and 30 repeated 512 px jobs. Note: the first 12 MP input grows the heap from 128 MiB to 256 MiB, which then stays flat (Forge's budget, docs/02 §2.2). (v2: 40 × 12 MP jobs at 128 MiB through the docs/02 worker.)
 - **Speed** (headless Chromium in this container, so treat these as relative numbers only): 512–868 px photos took 34–98 ms per job; a synthetic 4000×3000 input → 2000×1500 took 0.65 s; the same with `maxSide: 800` took 0.16 s (useful for slider previews).
 - **Determinism (TESTED):** the same input and settings give byte-identical output.
 - **Edge cases (TESTED):** 1×1 and 3×2 images, all-white and all-black images (0 % ink), and a transparent cut-out (2.6 % ink: only the shape's outline, with no black background) all succeed. An `ImageData` whose data length is wrong throws `Invalid image data`.
-- For printing, export at the processed resolution and let the print CSS scale it to the page (`@page { size: A4 }` or `Letter`, `img { width: 100% }`). Thickness is in **processing pixels**: at 2000 px on A4, thickness 1 ≈ 0.1 mm, so recommend ≥ 2 for printing. A preview rendered at a smaller `maxSide` shows relatively thicker lines than the full-size page.
+- For printing, export at the processed resolution and let the print CSS scale it to the page (`@page { size: A4 }` or `Letter`, `img { width: 100% }`). Since v4 thickness is in **analysis pixels** (long edge 800): at 2000 px on A4 (~190 mm), thickness 1 ≈ 2.5 px ≈ 0.24 mm, thickness 3 ≈ 0.7 mm (❓ not checked on a real printer). The preview at 800 px and the saved page at 2000 px have the same relative line weight.
 
 ### Parameter mapping (UI → OpenCV), as implemented above
 
 | UI control | Parameters it drives | Measured effect (v3 test run) |
 |---|---|---|
-| **Detail level** (1–10) | Canny thresholds = median × (1.5 − 0.1·detail); adaptive `C` = 4 + 1.2·(10 − detail); bilateral σ = 40 + 10·(10 − detail) and 2 passes when detail ≤ 4; speck `minArea` = (11 − detail)·area/100000 + 4 | Ink rises monotonically with detail in **41 of 42** sweeps (7 images × 3 styles, plus the thickness sweeps). Example (baboon, `both`, thickness 1): 1.9 → 2.9 → 4.2 → 6.3 → 13.3 → 18.9 → 23.7 → 29.1 → 35.3 → 42.0 % for detail 1–10. The exception is synthetic fur in outline mode, which is flat at 0.46–0.48 % with a 0.01 pp dip at detail 2→4: the thresholds sit at their floor and only the 2-pass smoothing shifts the outline. On a clean graphic (synthetic shapes, outline) detail ≥ 6 adds nothing (0.592 % flat), because there are no more edges to find. |
-| **Line thickness** (1–5 px) | `dilate` with an ellipse kernel of thickness × thickness, applied while lines are white | Monotonic in all 21 sweeps. Baboon, detail 5, outline: 4.4 → 7.7 → 10.0 → 14.7 → 16.9 %. |
+| **Detail level** (1–10) | Canny thresholds = median × (1.5 − 0.1·detail); adaptive `C` = 4 + 1.2·(10 − detail); bilateral σ = 40 + 10·(10 − detail) and 2 passes when detail ≤ 4; speck `minArea` = (11 − detail)·area/100000 + 4 | **v4** (thickness 1, detail 1–10, 7 images × 3 styles through the real worker): monotonic in **18 of 21** sweeps. The 3 dips are all at detail 3→4 on the synthetic fixtures (−0.02 to −0.05 pp, outline/both), the same 2-pass-smoothing effect as in v3. Baboon `both`: 2.3 → 3.3 → 4.6 → 6.9 → 14.3 → 20.2 → 25.7 → 31.7 → 39.0 → 48.1 %. Known gap: at detail ≤ 4 the cat's body outline on sample-pet disappears again (0.16–0.21 % outline), because two bilateral passes with σ ≥ 100 wash out the colour edge. **v3:** Ink rises monotonically with detail in **41 of 42** sweeps (7 images × 3 styles, plus the thickness sweeps). Example (baboon, `both`, thickness 1): 1.9 → 2.9 → 4.2 → 6.3 → 13.3 → 18.9 → 23.7 → 29.1 → 35.3 → 42.0 % for detail 1–10. The exception is synthetic fur in outline mode, which is flat at 0.46–0.48 % with a 0.01 pp dip at detail 2→4: the thresholds sit at their floor and only the 2-pass smoothing shifts the outline. On a clean graphic (synthetic shapes, outline) detail ≥ 6 adds nothing (0.592 % flat), because there are no more edges to find. |
+| **Line thickness** (1–5) | `dilate` with an ellipse kernel of thickness × thickness **in analysis pixels** (long edge ≤ 800), applied while lines are white, then scaled with the image | v4: baboon, detail 5, outline 5.6 → 9.5 → 12.1 → 17.6 → 20.1 %; sample-pet detail 6 outline t1/3/5: 0.86 / 2.12 / 3.69 % at both 800 and 1600 px. v3: Monotonic in all 21 sweeps. Baboon, detail 5, outline: 4.4 → 7.7 → 10.0 → 14.7 → 16.9 %. |
 | **Style** | `outline` = Canny only; `sketch` = adaptive threshold only; `both` = OR of the two | Outline gives clean contours. Sketch adds shading strokes (fur, hair). Both is the darkest. |
-| **Max resolution** (`maxSide`, not a UI slider) | `cv.resize` target for the long edge, default 2000 | Tuned at ≤ 2000 px. At 4000 px a blurry (upscaled) test image came out almost blank in v2. Sharp high-resolution photos were **not tested**, so keep the processing size at about 2000 px. |
+| **Max resolution** (`maxSide`, not a UI slider) | `cv.resize` target for the long edge (the output size), default 2000 | Since v4 it changes only the output size, not the drawing: the 12 MP upscaled baboon gives 13.67 % at 2000 and 13.71 % at 4000 (v2: almost blank at 4000). |
 
-**Presets (v3, measured ink at preset values; the target band is 3–20 %):**
+**Presets (v4, measured ink at preset values; the target band is 3–20 % on photos, 2–25 % in Vera's spec 03; v3 in brackets):**
 
-| Image | pet (outline 6 / 3) | portrait (both 5 / 2) | landscape (outline 6 / 2) |
+| Image | pet (outline 6 / 3) | portrait (both 5 / 2) | landscape (outline 5 / 3; v3 6 / 2) |
 |---|---|---|---|
-| baboon (fur) | 13.8 % | 17.5 % | 10.8 % |
-| messi5 (person) | 10.5 % | 11.9 % | 8.1 % |
-| home (building, sky) | 10.8 % | 13.3 % | 8.4 % |
-| building (trees) | 13.5 % | 20.0 % | 9.9 % |
-| fruits (low contrast) | 4.8 % | 5.0 % | 3.6 % |
+| baboon (fur) | 16.6 % (13.8) | 19.0 % (17.5) | 12.1 % (10.8) |
+| messi5 (person) | 14.4 % (10.5) | 14.3 % (11.9) | 12.6 % (8.1) |
+| home (building, sky) | 12.6 % (10.8) | 14.5 % (13.3) | 11.2 % (8.4) |
+| building (trees) | 14.4 % (13.5) | 20.9 % (20.0) | 13.2 % (9.9) |
+| fruits (low contrast) | 8.5 % (4.8) | 6.8 % (5.0) | 5.8 % (3.6) |
 
-Pet moved from v2's suggested detail 4 to **6**, because detail 4 was too sparse with gappy outlines on the baboon. The preset values are a **judgement call**. They need a contact-sheet review by Sable/Wren on real pet, portrait and landscape photos, which these tests did not have.
+| sample-pet.jpg 1600×1200 (synthetic) | 2.12 % (0.46) | 2.04 % (0.46) | 2.06 % (0.34) |
+| sample-landscape.jpg 1600×1200 (synthetic) | 2.15 % (0.72) | 2.75 % (0.98) | 2.15 % (0.55) |
+
+The harness photos are ≤ 868 px, so for them v4 differs from v3 only by the colour edges and the landscape preset. Building/portrait (20.9 %) is just above the 3–20 % band. Pet moved from v2's suggested detail 4 to **6**, because detail 4 was too sparse with gappy outlines on the baboon. The preset values are a **judgement call**. They need a contact-sheet review by Sable/Wren on real pet, portrait and landscape photos, which these tests did not have.
 
 **`MORPH_CLOSE` (v3), before → after** (outline, detail 5, thickness 1; fragments = ink components, regions = closed paper areas ≥ 0.1 % of the image):
 
