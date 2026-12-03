@@ -18,10 +18,11 @@ function toDataURL(blob) { return new Promise(r => { const f = new FileReader();
 function workerCall(w, msg, transfer) { return new Promise((res) => { const id = msg.id = Math.random().toString(36).slice(2); const h = (e) => { if (e.data.id === id) { w.removeEventListener('message', h); res(e.data); } }; w.addEventListener('message', h); w.postMessage(msg, transfer || []); }); }
 window.runAll = async function () {
   const R = { };
+  // App presets (public/js/line-art.js v3): the worker resolves {preset} to detail/thickness/style itself.
   const presets = {
-    pet:       { detail: 4, thickness: 3, style: 'contour', maxSide: 2000 },
-    portrait:  { detail: 5, thickness: 2, style: 'both', maxSide: 2000 },
-    landscape: { detail: 7, thickness: 2, style: 'sketch', maxSide: 2000 },
+    pet:       { preset: 'pet', maxSide: 2000 },
+    portrait:  { preset: 'portrait', maxSide: 2000 },
+    landscape: { preset: 'landscape', maxSide: 2000 },
   };
   const images = ['baboon', 'messi5', 'home', 'building', 'fruits'];
   const t0 = performance.now();
@@ -40,7 +41,7 @@ window.runAll = async function () {
   // monotonicity sweeps on baboon
   const bab = await fileFromUrl('/images/baboon.jpg');
   R.detailSweep = []; for (const detail of [1, 3, 5, 7, 10]) { const r = await engine.process(bab, { detail, thickness: 1, style: 'both', maxSide: 2000 }); R.detailSweep.push({ detail, ...(await analyse(r.blob)) }); }
-  R.thicknessSweep = []; for (const thickness of [1, 2, 3, 4, 5]) { const r = await engine.process(bab, { detail: 5, thickness, style: 'contour', maxSide: 2000 }); R.thicknessSweep.push({ thickness, ...(await analyse(r.blob)) }); }
+  R.thicknessSweep = []; for (const thickness of [1, 2, 3, 4, 5]) { const r = await engine.process(bab, { detail: 5, thickness, style: 'outline', maxSide: 2000 }); R.thicknessSweep.push({ thickness, ...(await analyse(r.blob)) }); }
   // large 12 MP image (upscaled baboon) to exercise downscale path
   const big = new OffscreenCanvas(4000, 3000); const bctx = big.getContext('2d'); bctx.drawImage(await createImageBitmap(bab), 0, 0, 4000, 3000);
   const bigBlob = await big.convertToBlob({ type: 'image/jpeg', quality: 0.9 });

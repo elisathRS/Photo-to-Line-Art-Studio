@@ -1,13 +1,13 @@
 {
  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.36 Safari/537.36",
  "main": {
-  "started": 13,
-  "scriptLoadMs": 205.19999999995343,
+  "started": 15.200000000011642,
+  "scriptLoadMs": 168.89999999999418,
   "atLoad": {
    "hasBuildInfo": false,
    "isPromise": false
   },
-  "readyMs": 438.0999999998603,
+  "readyMs": 379.8999999999942,
   "imreadType": true,
   "cols": 512,
   "rows": 512,
@@ -18,230 +18,230 @@
   ],
   "done": true
  },
- "engineReadyMs": 452,
+ "engineReadyMs": 396,
  "runs": [
   {
    "image": "baboon",
    "preset": "pet",
-   "ms": 149,
+   "ms": 96,
    "reported": [
     512,
     512
    ],
    "w": 512,
    "h": 512,
-   "inkPct": 4.03,
-   "whitePct": 95.97,
+   "inkPct": 13.77,
+   "whitePct": 86.23,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "baboon",
    "preset": "portrait",
-   "ms": 78,
+   "ms": 60,
    "reported": [
     512,
     512
    ],
    "w": 512,
    "h": 512,
-   "inkPct": 16.77,
-   "whitePct": 83.23,
+   "inkPct": 17.54,
+   "whitePct": 82.46,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "baboon",
    "preset": "landscape",
-   "ms": 54,
+   "ms": 48,
    "reported": [
     512,
     512
    ],
    "w": 512,
    "h": 512,
-   "inkPct": 22.06,
-   "whitePct": 77.94,
+   "inkPct": 10.82,
+   "whitePct": 89.18,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "messi5",
    "preset": "pet",
-   "ms": 61,
+   "ms": 36,
    "reported": [
     548,
     342
    ],
    "w": 548,
    "h": 342,
-   "inkPct": 6.79,
-   "whitePct": 93.21,
+   "inkPct": 10.45,
+   "whitePct": 89.55,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "messi5",
    "preset": "portrait",
-   "ms": 39,
+   "ms": 43,
    "reported": [
     548,
     342
    ],
    "w": 548,
    "h": 342,
-   "inkPct": 11.48,
-   "whitePct": 88.52,
+   "inkPct": 11.87,
+   "whitePct": 88.13,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "messi5",
    "preset": "landscape",
-   "ms": 29,
+   "ms": 37,
    "reported": [
     548,
     342
    ],
    "w": 548,
    "h": 342,
-   "inkPct": 12,
-   "whitePct": 88,
+   "inkPct": 8.14,
+   "whitePct": 91.86,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "home",
    "preset": "pet",
-   "ms": 58,
+   "ms": 35,
    "reported": [
     512,
     384
    ],
    "w": 512,
    "h": 384,
-   "inkPct": 6.8,
-   "whitePct": 93.2,
+   "inkPct": 10.77,
+   "whitePct": 89.23,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "home",
    "preset": "portrait",
-   "ms": 34,
+   "ms": 35,
    "reported": [
     512,
     384
    ],
    "w": 512,
    "h": 384,
-   "inkPct": 12.96,
-   "whitePct": 87.04,
+   "inkPct": 13.29,
+   "whitePct": 86.71,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "home",
    "preset": "landscape",
-   "ms": 38,
+   "ms": 35,
    "reported": [
     512,
     384
    ],
    "w": 512,
    "h": 384,
-   "inkPct": 12.48,
-   "whitePct": 87.52,
+   "inkPct": 8.43,
+   "whitePct": 91.57,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "building",
    "preset": "pet",
-   "ms": 170,
+   "ms": 96,
    "reported": [
     868,
     600
    ],
    "w": 868,
    "h": 600,
-   "inkPct": 9.52,
-   "whitePct": 90.48,
+   "inkPct": 13.46,
+   "whitePct": 86.54,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "building",
    "preset": "portrait",
-   "ms": 91,
+   "ms": 96,
    "reported": [
     868,
     600
    ],
    "w": 868,
    "h": 600,
-   "inkPct": 19.57,
-   "whitePct": 80.43,
+   "inkPct": 19.96,
+   "whitePct": 80.04,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "building",
    "preset": "landscape",
-   "ms": 112,
+   "ms": 92,
    "reported": [
     868,
     600
    ],
    "w": 868,
    "h": 600,
-   "inkPct": 19.6,
-   "whitePct": 80.4,
+   "inkPct": 9.87,
+   "whitePct": 90.13,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "fruits",
    "preset": "pet",
-   "ms": 62,
+   "ms": 45,
    "reported": [
     512,
     480
    ],
    "w": 512,
    "h": 480,
-   "inkPct": 1.31,
-   "whitePct": 98.69,
+   "inkPct": 4.77,
+   "whitePct": 95.23,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "fruits",
    "preset": "portrait",
-   "ms": 42,
+   "ms": 48,
    "reported": [
     512,
     480
    ],
    "w": 512,
    "h": 480,
-   "inkPct": 4.87,
-   "whitePct": 95.13,
+   "inkPct": 5,
+   "whitePct": 95,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "image": "fruits",
    "preset": "landscape",
-   "ms": 54,
+   "ms": 44,
    "reported": [
     512,
     480
    ],
    "w": 512,
    "h": 480,
-   "inkPct": 7.32,
-   "whitePct": 92.68,
+   "inkPct": 3.59,
+   "whitePct": 96.41,
    "otherPx": 0,
    "nonGrayPx": 0
   }
@@ -251,8 +251,8 @@
    "detail": 1,
    "w": 512,
    "h": 512,
-   "inkPct": 1.83,
-   "whitePct": 98.17,
+   "inkPct": 1.94,
+   "whitePct": 98.06,
    "otherPx": 0,
    "nonGrayPx": 0
   },
@@ -260,8 +260,8 @@
    "detail": 3,
    "w": 512,
    "h": 512,
-   "inkPct": 3.99,
-   "whitePct": 96.01,
+   "inkPct": 4.19,
+   "whitePct": 95.81,
    "otherPx": 0,
    "nonGrayPx": 0
   },
@@ -269,8 +269,8 @@
    "detail": 5,
    "w": 512,
    "h": 512,
-   "inkPct": 12.14,
-   "whitePct": 87.86,
+   "inkPct": 13.31,
+   "whitePct": 86.69,
    "otherPx": 0,
    "nonGrayPx": 0
   },
@@ -278,8 +278,8 @@
    "detail": 7,
    "w": 512,
    "h": 512,
-   "inkPct": 21.3,
-   "whitePct": 78.7,
+   "inkPct": 23.71,
+   "whitePct": 76.29,
    "otherPx": 0,
    "nonGrayPx": 0
   },
@@ -287,8 +287,8 @@
    "detail": 10,
    "w": 512,
    "h": 512,
-   "inkPct": 36.65,
-   "whitePct": 63.35,
+   "inkPct": 42.04,
+   "whitePct": 57.96,
    "otherPx": 0,
    "nonGrayPx": 0
   }
@@ -298,8 +298,8 @@
    "thickness": 1,
    "w": 512,
    "h": 512,
-   "inkPct": 3.48,
-   "whitePct": 96.52,
+   "inkPct": 4.41,
+   "whitePct": 95.59,
    "otherPx": 0,
    "nonGrayPx": 0
   },
@@ -307,8 +307,8 @@
    "thickness": 2,
    "w": 512,
    "h": 512,
-   "inkPct": 6.92,
-   "whitePct": 93.08,
+   "inkPct": 7.74,
+   "whitePct": 92.26,
    "otherPx": 0,
    "nonGrayPx": 0
   },
@@ -316,8 +316,8 @@
    "thickness": 3,
    "w": 512,
    "h": 512,
-   "inkPct": 9.22,
-   "whitePct": 90.78,
+   "inkPct": 9.99,
+   "whitePct": 90.01,
    "otherPx": 0,
    "nonGrayPx": 0
   },
@@ -325,8 +325,8 @@
    "thickness": 4,
    "w": 512,
    "h": 512,
-   "inkPct": 13.59,
-   "whitePct": 86.41,
+   "inkPct": 14.73,
+   "whitePct": 85.27,
    "otherPx": 0,
    "nonGrayPx": 0
   },
@@ -334,8 +334,8 @@
    "thickness": 5,
    "w": 512,
    "h": 512,
-   "inkPct": 15.71,
-   "whitePct": 84.29,
+   "inkPct": 16.92,
+   "whitePct": 83.08,
    "otherPx": 0,
    "nonGrayPx": 0
   }
@@ -343,21 +343,21 @@
  "large": [
   {
    "maxSide": 2000,
-   "ms": 668,
+   "ms": 663,
    "w": 2000,
    "h": 1500,
-   "inkPct": 5.68,
-   "whitePct": 94.32,
+   "inkPct": 6.12,
+   "whitePct": 93.88,
    "otherPx": 0,
    "nonGrayPx": 0
   },
   {
    "maxSide": 4000,
-   "ms": 2348,
+   "ms": 2301,
    "w": 4000,
    "h": 3000,
-   "inkPct": 0.14,
-   "whitePct": 99.86,
+   "inkPct": 0.19,
+   "whitePct": 99.81,
    "otherPx": 0,
    "nonGrayPx": 0
   }
@@ -367,8 +367,8 @@
   "ok": true,
   "w": 512,
   "h": 512,
-  "inkPct": 4.03,
-  "whitePct": 95.97,
+  "inkPct": 13.77,
+  "whitePct": 86.23,
   "otherPx": 0,
   "nonGrayPx": 0
  },
@@ -378,23 +378,23 @@
  },
  "afterRestart": {
   "ok": true,
-  "readyAgainMs": 644,
+  "readyAgainMs": 525,
   "w": 512,
   "h": 512,
-  "inkPct": 4.03,
-  "whitePct": 95.97,
+  "inkPct": 13.77,
+  "whitePct": 86.23,
   "otherPx": 0,
   "nonGrayPx": 0
  },
  "probe": {
   "afterImport": {
-   "ms": 266.10000000009313,
+   "ms": 226.10000000000582,
    "isPromise": false,
    "hasMat": false,
    "hasThen": true,
    "hasOnRuntimeInitialized": true
   },
-  "readyMs": 449.19999999995343,
+  "readyMs": 382.9000000000233,
   "build": " | General configuration for OpenCV 4.13.0 ===================================== |   Version control:               4.13.0",
   "hasExceptionFromPtr": "function",
   "hasMatFromImageData": "function",
@@ -446,46 +446,46 @@
  },
  "heapMB": [
   128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128,
-  128
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256
  ],
  "consoleTail": []
 }

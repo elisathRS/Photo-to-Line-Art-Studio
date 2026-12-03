@@ -1,0 +1,492 @@
+{
+ "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.36 Safari/537.36",
+ "main": {
+  "started": 15.200000000011642,
+  "scriptLoadMs": 168.89999999999418,
+  "atLoad": {
+   "hasBuildInfo": false,
+   "isPromise": false
+  },
+  "readyMs": 379.8999999999942,
+  "imreadType": true,
+  "cols": 512,
+  "rows": 512,
+  "channels": 4,
+  "imshowCanvas": [
+   512,
+   512
+  ],
+  "done": true
+ },
+ "engineReadyMs": 396,
+ "runs": [
+  {
+   "image": "baboon",
+   "preset": "pet",
+   "ms": 96,
+   "reported": [
+    512,
+    512
+   ],
+   "w": 512,
+   "h": 512,
+   "inkPct": 13.77,
+   "whitePct": 86.23,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "baboon",
+   "preset": "portrait",
+   "ms": 60,
+   "reported": [
+    512,
+    512
+   ],
+   "w": 512,
+   "h": 512,
+   "inkPct": 17.54,
+   "whitePct": 82.46,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "baboon",
+   "preset": "landscape",
+   "ms": 48,
+   "reported": [
+    512,
+    512
+   ],
+   "w": 512,
+   "h": 512,
+   "inkPct": 10.82,
+   "whitePct": 89.18,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "messi5",
+   "preset": "pet",
+   "ms": 36,
+   "reported": [
+    548,
+    342
+   ],
+   "w": 548,
+   "h": 342,
+   "inkPct": 10.45,
+   "whitePct": 89.55,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "messi5",
+   "preset": "portrait",
+   "ms": 43,
+   "reported": [
+    548,
+    342
+   ],
+   "w": 548,
+   "h": 342,
+   "inkPct": 11.87,
+   "whitePct": 88.13,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "messi5",
+   "preset": "landscape",
+   "ms": 37,
+   "reported": [
+    548,
+    342
+   ],
+   "w": 548,
+   "h": 342,
+   "inkPct": 8.14,
+   "whitePct": 91.86,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "home",
+   "preset": "pet",
+   "ms": 35,
+   "reported": [
+    512,
+    384
+   ],
+   "w": 512,
+   "h": 384,
+   "inkPct": 10.77,
+   "whitePct": 89.23,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "home",
+   "preset": "portrait",
+   "ms": 35,
+   "reported": [
+    512,
+    384
+   ],
+   "w": 512,
+   "h": 384,
+   "inkPct": 13.29,
+   "whitePct": 86.71,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "home",
+   "preset": "landscape",
+   "ms": 35,
+   "reported": [
+    512,
+    384
+   ],
+   "w": 512,
+   "h": 384,
+   "inkPct": 8.43,
+   "whitePct": 91.57,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "building",
+   "preset": "pet",
+   "ms": 96,
+   "reported": [
+    868,
+    600
+   ],
+   "w": 868,
+   "h": 600,
+   "inkPct": 13.46,
+   "whitePct": 86.54,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "building",
+   "preset": "portrait",
+   "ms": 96,
+   "reported": [
+    868,
+    600
+   ],
+   "w": 868,
+   "h": 600,
+   "inkPct": 19.96,
+   "whitePct": 80.04,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "building",
+   "preset": "landscape",
+   "ms": 92,
+   "reported": [
+    868,
+    600
+   ],
+   "w": 868,
+   "h": 600,
+   "inkPct": 9.87,
+   "whitePct": 90.13,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "fruits",
+   "preset": "pet",
+   "ms": 45,
+   "reported": [
+    512,
+    480
+   ],
+   "w": 512,
+   "h": 480,
+   "inkPct": 4.77,
+   "whitePct": 95.23,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "fruits",
+   "preset": "portrait",
+   "ms": 48,
+   "reported": [
+    512,
+    480
+   ],
+   "w": 512,
+   "h": 480,
+   "inkPct": 5,
+   "whitePct": 95,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "image": "fruits",
+   "preset": "landscape",
+   "ms": 44,
+   "reported": [
+    512,
+    480
+   ],
+   "w": 512,
+   "h": 480,
+   "inkPct": 3.59,
+   "whitePct": 96.41,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  }
+ ],
+ "detailSweep": [
+  {
+   "detail": 1,
+   "w": 512,
+   "h": 512,
+   "inkPct": 1.94,
+   "whitePct": 98.06,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "detail": 3,
+   "w": 512,
+   "h": 512,
+   "inkPct": 4.19,
+   "whitePct": 95.81,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "detail": 5,
+   "w": 512,
+   "h": 512,
+   "inkPct": 13.31,
+   "whitePct": 86.69,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "detail": 7,
+   "w": 512,
+   "h": 512,
+   "inkPct": 23.71,
+   "whitePct": 76.29,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "detail": 10,
+   "w": 512,
+   "h": 512,
+   "inkPct": 42.04,
+   "whitePct": 57.96,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  }
+ ],
+ "thicknessSweep": [
+  {
+   "thickness": 1,
+   "w": 512,
+   "h": 512,
+   "inkPct": 4.41,
+   "whitePct": 95.59,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "thickness": 2,
+   "w": 512,
+   "h": 512,
+   "inkPct": 7.74,
+   "whitePct": 92.26,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "thickness": 3,
+   "w": 512,
+   "h": 512,
+   "inkPct": 9.99,
+   "whitePct": 90.01,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "thickness": 4,
+   "w": 512,
+   "h": 512,
+   "inkPct": 14.73,
+   "whitePct": 85.27,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "thickness": 5,
+   "w": 512,
+   "h": 512,
+   "inkPct": 16.92,
+   "whitePct": 83.08,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  }
+ ],
+ "large": [
+  {
+   "maxSide": 2000,
+   "ms": 663,
+   "w": 2000,
+   "h": 1500,
+   "inkPct": 6.12,
+   "whitePct": 93.88,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  },
+  {
+   "maxSide": 4000,
+   "ms": 2301,
+   "w": 4000,
+   "h": 3000,
+   "inkPct": 0.19,
+   "whitePct": 99.81,
+   "otherPx": 0,
+   "nonGrayPx": 0
+  }
+ ],
+ "errorPath": "no error",
+ "afterError": {
+  "ok": true,
+  "w": 512,
+  "h": 512,
+  "inkPct": 13.77,
+  "whitePct": 86.23,
+  "otherPx": 0,
+  "nonGrayPx": 0
+ },
+ "timeout": {
+  "rejected": true,
+  "message": "Processing timed out"
+ },
+ "afterRestart": {
+  "ok": true,
+  "readyAgainMs": 525,
+  "w": 512,
+  "h": 512,
+  "inkPct": 13.77,
+  "whitePct": 86.23,
+  "otherPx": 0,
+  "nonGrayPx": 0
+ },
+ "probe": {
+  "afterImport": {
+   "ms": 226.10000000000582,
+   "isPromise": false,
+   "hasMat": false,
+   "hasThen": true,
+   "hasOnRuntimeInitialized": true
+  },
+  "readyMs": 382.9000000000233,
+  "build": " | General configuration for OpenCV 4.13.0 ===================================== |   Version control:               4.13.0",
+  "hasExceptionFromPtr": "function",
+  "hasMatFromImageData": "function",
+  "imreadInWorker": {
+   "ok": false,
+   "type": "object",
+   "ctor": "ReferenceError",
+   "message": "HTMLImageElement is not defined"
+  },
+  "imshowInWorker": {
+   "ok": false,
+   "type": "object",
+   "ctor": "ReferenceError",
+   "message": "HTMLCanvasElement is not defined"
+  },
+  "bilateralRGBA": {
+   "ok": false,
+   "type": "number",
+   "ctor": "Number",
+   "message": "7087976"
+  },
+  "bilateralRGB": {
+   "ok": true,
+   "value": [
+    20,
+    20,
+    true
+   ]
+  },
+  "adaptiveEvenBlock": {
+   "ok": false,
+   "type": "number",
+   "ctor": "Number",
+   "message": "7089224"
+  },
+  "isDeleted": {
+   "ok": true,
+   "value": [
+    false,
+    true
+   ]
+  },
+  "doubleDelete": {
+   "ok": false,
+   "type": "object",
+   "ctor": "BindingError",
+   "message": "Mat instance already deleted"
+  }
+ },
+ "heapMB": [
+  128,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256,
+  256
+ ],
+ "consoleTail": []
+}
+state: evaluate timed out: main thread busy (infinite microtask loop)
