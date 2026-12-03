@@ -41,9 +41,15 @@ export async function newPage(browser, opts = {}) {
   return { context, page, errors };
 }
 
+const routed = new WeakSet();
 /** axe scan with the vendored axe-core; returns violations. Gate = no serious/critical. */
 export async function axeScan(page) {
-  await page.addScriptTag({ path: AXE_PATH });
+  // Inline injection (path:/content:) is blocked by script-src 'self'; serve axe from a same-origin route instead.
+  if (!routed.has(page)) {
+    routed.add(page);
+    await page.route('**/__test/axe.min.js', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(AXE_PATH) }));
+  }
+  await page.addScriptTag({ url: new URL('/__test/axe.min.js', page.url()).href });
   const r = await page.evaluate(() => axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] }));
   return r.violations;
 }

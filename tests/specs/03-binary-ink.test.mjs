@@ -37,10 +37,14 @@ self.onmessage = async (e) => {
 await run(async (browser) => {
   if (!appHas('js/line-art.js', 'vendor/opencv-4.13.0/opencv.js')) return skip('binary + ink (module level)', 'public/js/line-art.js or opencv.js missing');
   const { page } = await newPage(browser);
+  // The worker script is served from a same-origin route (CSP worker-src 'self' blocks blob: workers); no bypassCSP.
+  const WORKER_PATH = '/__test/worker-03.js';
+  await page.route(BASE_URL + WORKER_PATH, (route) => route.fulfill({ status: 200, contentType: 'text/javascript',
+    body: WORKER_SRC.replaceAll('%BASE%', JSON.stringify(BASE_URL)) }));
   await page.goto(BASE_URL + '/js/line-art.js');            // same-origin blank document to host the worker
   const presets = ['pet', 'portrait', 'landscape'];
-  const results = await page.evaluate(async ({ src, base, files, presets }) => {
-    const w = new Worker(URL.createObjectURL(new Blob([src.replaceAll('%BASE%', JSON.stringify(base))], { type: 'text/javascript' })));
+  const results = await page.evaluate(async ({ workerUrl, files, presets }) => {
+    const w = new Worker(workerUrl);
     const res = {}; const sheetCells = [];
     const call = (m) => new Promise((ok, no) => { w.onmessage = (e) => (e.data.error ? no(new Error(e.data.error)) : ok(e.data)); w.onerror = (e) => no(new Error('worker error: ' + e.message)); w.postMessage(m); });
     const T = 360; const sheet = document.createElement('canvas'); sheet.width = T * 4; sheet.height = Math.round(T * 0.75) * files.length; const sx = sheet.getContext('2d');
@@ -58,7 +62,7 @@ await run(async (browser) => {
     }
     w.terminate();
     return { res, sheet: sheet.toDataURL('image/png') };
-  }, { src: WORKER_SRC, base: BASE_URL, files: Object.entries(FIXTURES).map(([n, f]) => [n, fs.readFileSync(f).toString('base64')]), presets });
+  }, { workerUrl: BASE_URL + WORKER_PATH, files: Object.entries(FIXTURES).map(([n, f]) => [n, fs.readFileSync(f).toString('base64')]), presets });
 
   fs.mkdirSync(RESULTS_DIR, { recursive: true });
   fs.writeFileSync(path.join(RESULTS_DIR, 'contact-sheet-03.png'), Buffer.from(results.sheet.split(',')[1], 'base64'));
