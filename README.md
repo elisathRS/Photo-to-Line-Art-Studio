@@ -129,6 +129,24 @@ Expected: `cache-control: public, max-age=31536000, immutable` on `opencv.js`; `
 
 **Rollback.** In the Netlify UI, open **Deploys**, pick the last good deploy and choose **Publish deploy**. Lock automatic publishing while you investigate. Details are in [docs/04](docs/04-netlify-deployment.md) §4.6.
 
+## How it was built (who did what)
+
+The app was built by the agent team in [`.claude/agents/`](.claude/agents/), led by the orchestrator (Atlas). Each part was peer-reviewed by another expert before it was accepted.
+
+| Agent | Part of the app |
+|---|---|
+| Iris (`opencv-js-expert`) | OpenCV.js line-art pipeline |
+| Forge (`wasm-expert`) | opencv.js loading, Web Worker, `CvEngine`, Mat cleanup |
+| Ledger (`indexeddb-expert`) | IndexedDB library and Reset app data |
+| Wren (`ux-designer-apple-hig`) | Flows, states, accessibility, copy |
+| Sable (`ui-designer-apple-liquid-glass`) | Visual design and icons |
+| Loom (`frontend-engineer`) | The app shell |
+| Vera (`qa-test-engineer`) | Browser tests and the regression gate |
+| Harbor (`netlify-release-engineer`) | Netlify headers and deploy |
+| Quill (`meta-agent`) | Team skills and the retrospective |
+
+The orchestrator's full summary, with every wave, hand-off, peer review, decision and commit, is in **[docs/build-summary.md](docs/build-summary.md)**.
+
 ## Documentation
 
 - [docs/README.md](docs/README.md): index of the research notes, decisions and validation.
