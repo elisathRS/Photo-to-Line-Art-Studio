@@ -286,10 +286,11 @@ Reset confirmation alert (destructive, uncommon, irreversible, so an alert is ri
 | `reset.confirm` | Reset app data |
 | `reset.cancel` | Cancel |
 | `reset.working` | Resetting… |
-| `reset.blocked` | Another tab is still open. Close other Line-Art Studio tabs, then try again. |
+| `reset.blocked` | Another tab is still open. Close other Line-Art Studio tabs. |
+| `reset.blockedQueued` | The reset is waiting and will finish by itself when those tabs close. It can't be cancelled now. |
 | `reset.done` | App data reset. Your library is empty. |
 
-Buttons: destructive "Reset app data" (destructive style, never the default focus), "Cancel" (default focus). If the database delete is blocked by another tab, the dialog stays open, shows `reset.blocked` inline, and the primary button becomes "Try again". Esc cancels. After success: toast `reset.done`, focus moves to the empty library heading.
+Buttons: destructive "Reset app data" (destructive style, never the default focus), "Cancel" (default focus). If the database delete is blocked by another tab, the dialog stays open and shows one inline status line, `reset.blocked` followed by `reset.blockedQueued` (separated by a space, `role="alert"`). The primary button becomes "Try again". Because the delete is already queued and cannot be taken back, Cancel is disabled and Esc does nothing in this state; `reset.blockedQueued` says why. Before the delete is blocked, Esc cancels. After success: toast `reset.done`, focus moves to the empty library heading.
 
 ## 11. "How it works" page (public/how-it-works.html)
 

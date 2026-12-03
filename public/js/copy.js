@@ -197,10 +197,9 @@ const COPY = {
   'reset.confirm': 'Reset app data',
   'reset.cancel': 'Cancel',
   'reset.working': 'Resetting…',
-  'reset.blocked': 'Another tab is still open. Close other Line-Art Studio tabs, then try again.',
+  'reset.blocked': 'Another tab is still open. Close other Line-Art Studio tabs.',
   'reset.done': 'App data reset. Your library is empty.',
-  // FALLBACK, not in copy.md yet (Ledger review, blocked reset stays queued): Wren to confirm or replace.
-  'reset.blockedQueued': 'The reset will finish by itself as soon as they are closed.',
+  'reset.blockedQueued': "The reset is waiting and will finish by itself when those tabs close. It can't be cancelled now.",
   // fallbacks
   'page.untitled': 'Untitled page',
   'work.drawingLabel': 'Drawing your page',

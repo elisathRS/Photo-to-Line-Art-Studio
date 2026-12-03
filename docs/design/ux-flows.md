@@ -180,7 +180,7 @@ Reset app data flow:
 
 1. Tap `help.reset`. An alert opens (`reset.title`, `reset.text`, `reset.tip`) with buttons Reset app data (destructive style, not the default) and Cancel (default focus). Esc cancels.
 2. Confirm: the button shows `reset.working`; the app closes its own database connection, deletes the database (`deleteDatabase`), clears saved settings, and recreates an empty library.
-3. Blocked by another tab (docs/05 F): the alert stays open and shows `reset.blocked`; the primary button becomes Try again. The app also listens for its own `versionchange`/close events so a second open tab of the app closes its connection and shows `error.dbClosed`.
+3. Blocked by another tab (docs/05 F): the delete stays queued and finishes by itself when the other tab closes (then step 4 runs). The alert stays open and shows one `role="alert"` status line: `reset.blocked` + `reset.blockedQueued`. The primary button becomes Try again. Cancel is disabled and Esc is ignored in this state, because a queued delete cannot be undone and Cancel would look like an undo; the status text explains this. Requirement: when the button is re-enabled as Try again, focus is put on it (a button disabled while focused can drop focus to the dialog or page). If the delete fails outright (`reset.failed`), Cancel is enabled again. The app also listens for its own `versionchange`/close events so a second open tab of the app closes its connection and shows `error.dbClosed`.
 4. Success: sheet and alert close, toast `reset.done`, S1 shows the empty state, focus moves to the S1 heading.
 5. The engine cache is not touched (the 11 MB download stays); only library and settings are cleared.
 
