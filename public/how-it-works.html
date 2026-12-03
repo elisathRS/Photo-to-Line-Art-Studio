@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f12" media="(prefers-color-scheme: dark)">
+  <title>How it works - Line-Art Studio</title>
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="static-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="app-header glass app-chrome">
+    <div class="header-row">
+      <div class="header-lead">
+        <a class="btn btn-plain" href="/" data-testid="back-to-app"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-chevron-left"/></svg><span>Back to Line-Art Studio</span></a>
+      </div>
+      <div class="header-trail"><a class="wordmark" href="/">Line-Art Studio</a></div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" class="static-main">
+    <article class="static-card">
+      <h1 id="page-h1" tabindex="-1">How it works</h1>
+      <p class="intro">Line-Art Studio turns a photo into a black-and-white page you can print and color. It all happens inside your browser. Your photos never leave your device.</p>
+      <nav class="toc" aria-labelledby="toc-title"><p class="toc-title" id="toc-title">On this page</p><ul><li><a href="#your-photo-stays-with-you">Your photo stays with you</a></li><li><a href="#step-1-choose-or-take-a-photo">Step 1. Choose or take a photo</a></li><li><a href="#step-2-draw-the-lines">Step 2. Draw the lines</a></li><li><a href="#the-drawing-engine-opencv-js">The drawing engine (OpenCV.js)</a></li><li><a href="#why-it-is-fast-webassembly">Why it is fast (WebAssembly)</a></li><li><a href="#why-the-page-never-freezes-web-worker">Why the page never freezes (Web Worker)</a></li><li><a href="#where-your-pages-are-kept-indexeddb">Where your pages are kept (IndexedDB)</a></li><li><a href="#keep-a-copy-of-pages-you-love">Keep a copy of pages you love</a></li><li><a href="#printing">Printing</a></li></ul></nav>
+      <h2 id="your-photo-stays-with-you">Your photo stays with you</h2>
+      <p>Nothing is uploaded. There is no account, no server that receives your pictures, and no key to sign in with. When you choose a photo or take one with your camera, it is opened in this page and nowhere else. The site only sends you the app itself, once.</p>
+      <h2 id="step-1-choose-or-take-a-photo">Step 1. Choose or take a photo</h2>
+      <p>Pick a photo from your device, drop one onto the page, or use your camera. A pet, a portrait or a landscape works well. A photo with a clear subject makes the best coloring page.</p>
+      <h2 id="step-2-draw-the-lines">Step 2. Draw the lines</h2>
+      <p>The app finds the edges in your photo and draws them as black lines on white paper. Detail changes how many lines appear. Line thickness changes how bold they are. Pet, Portrait and Landscape presets give you a good place to start.</p>
+      <h2 id="the-drawing-engine-opencv-js">The drawing engine (OpenCV.js)</h2>
+      <p>The line drawing is done by OpenCV, a well-known free library for working with images. The browser version is called OpenCV.js. It is a large file, about 11 MB, so the first visit takes a little longer. After that your browser keeps a copy.</p>
+      <h2 id="why-it-is-fast-webassembly">Why it is fast (WebAssembly)</h2>
+      <p>OpenCV was written in a language that browsers don&#x27;t run directly. WebAssembly lets the browser run that code at close to native speed, safely, inside the page.</p>
+      <h2 id="why-the-page-never-freezes-web-worker">Why the page never freezes (Web Worker)</h2>
+      <p>Drawing the lines is heavy work. A Web Worker is a helper that does it in the background, so you can keep scrolling, renaming and browsing while a page is being drawn. If it gets stuck, Cancel or Reset engine starts a fresh helper.</p>
+      <h2 id="where-your-pages-are-kept-indexeddb">Where your pages are kept (IndexedDB)</h2>
+      <p>Saved pages live in IndexedDB, a small database built into your browser. It keeps your library after you close the tab or restart your computer. It is stored only on this device and in this browser, so another browser or computer won&#x27;t see it.</p>
+      <h2 id="keep-a-copy-of-pages-you-love">Keep a copy of pages you love</h2>
+      <p>Browsers can clear saved data if you clear your history, use a private window, or run low on space. Download a page as a PNG to keep a copy.</p>
+      <h2 id="printing">Printing</h2>
+      <p>Choose Print, pick A4 or Letter, and only the coloring page prints. Lines at thickness 2 or more are easier for crayons.</p>
+      <nav class="static-footer" aria-label="More">
+        <a href="/resources.html" data-testid="link-resources">Resources</a>
+        <a href="/" data-testid="back-to-app-footer">Back to Line-Art Studio</a>
+      </nav>
+    </article>
+  </main>
+</body>
+</html>

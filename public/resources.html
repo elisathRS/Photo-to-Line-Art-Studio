@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f12" media="(prefers-color-scheme: dark)">
+  <title>Resources - Line-Art Studio</title>
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="static-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="app-header glass app-chrome">
+    <div class="header-row">
+      <div class="header-lead">
+        <a class="btn btn-plain" href="/" data-testid="back-to-app"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-chevron-left"/></svg><span>Back to Line-Art Studio</span></a>
+      </div>
+      <div class="header-trail"><a class="wordmark" href="/">Line-Art Studio</a></div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" class="static-main">
+    <article class="static-card">
+      <h1 id="page-h1" tabindex="-1">Resources</h1>
+      <p class="intro">The tools and guides this app is built on.</p>
+      <nav class="toc" aria-labelledby="toc-title"><p class="toc-title" id="toc-title">On this page</p><ul><li><a href="#opencv-js-the-drawing-engine">OpenCV.js (the drawing engine)</a></li><li><a href="#webassembly">WebAssembly</a></li><li><a href="#web-workers">Web Workers</a></li><li><a href="#saving-pages-in-your-browser">Saving pages in your browser</a></li><li><a href="#photos-and-camera">Photos and camera</a></li><li><a href="#printing">Printing</a></li><li><a href="#hosting-on-netlify">Hosting on Netlify</a></li><li><a href="#design-and-accessibility">Design and accessibility</a></li><li><a href="#this-project">This project</a></li></ul></nav>
+      <h2 id="opencv-js-the-drawing-engine">OpenCV.js (the drawing engine)</h2>
+      <ul class="link-list">
+        <li><a href="https://docs.opencv.org/4.13.0/d5/d10/tutorial_js_root.html" rel="noopener"><span>OpenCV.js tutorials, start here</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>All the official OpenCV.js tutorials in one place.</p></li>
+        <li><a href="https://docs.opencv.org/4.13.0/d0/d84/tutorial_js_usage.html" rel="noopener"><span>Using OpenCV.js</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How to load OpenCV.js on a web page.</p></li>
+        <li><a href="https://docs.opencv.org/4.13.0/opencv.js" rel="noopener"><span>opencv.js 4.13.0 download</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>The single file this app uses (about 11 MB).</p></li>
+        <li><a href="https://docs.opencv.org/4.13.0/de/d06/tutorial_js_basic_ops.html" rel="noopener"><span>Basic operations (images and memory)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>Why every image must be freed after use.</p></li>
+        <li><a href="https://docs.opencv.org/4.13.0/d7/de1/tutorial_js_canny.html" rel="noopener"><span>Canny edge detection</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How outlines are found.</p></li>
+        <li><a href="https://docs.opencv.org/4.13.0/d7/dd0/tutorial_js_thresholding.html" rel="noopener"><span>Image thresholding</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How the sketch style is made.</p></li>
+        <li><a href="https://github.com/opencv/opencv" rel="noopener"><span>OpenCV on GitHub</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>The source code of OpenCV.</p></li>
+      </ul>
+      <h2 id="webassembly">WebAssembly</h2>
+      <ul class="link-list">
+        <li><a href="https://webassembly.org/" rel="noopener"><span>WebAssembly home page</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>What WebAssembly is and who builds it.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Concepts" rel="noopener"><span>WebAssembly concepts (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>A plain explanation of the main ideas.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Loading_and_running" rel="noopener"><span>Loading and running WebAssembly (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How browsers start a WebAssembly module.</p></li>
+        <li><a href="https://emscripten.org/docs/api_reference/module.html#Module.onRuntimeInitialized" rel="noopener"><span>Emscripten, the tool that compiled OpenCV</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How the engine tells the page it is ready.</p></li>
+      </ul>
+      <h2 id="web-workers">Web Workers</h2>
+      <ul class="link-list">
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers" rel="noopener"><span>Using Web Workers (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>Background helpers that keep the page responsive.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects" rel="noopener"><span>Transferable objects (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How big images move to the worker without copying.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas" rel="noopener"><span>OffscreenCanvas (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>Drawing images away from the page.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas/convertToBlob" rel="noopener"><span>OffscreenCanvas convertToBlob (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How a finished page becomes a PNG file.</p></li>
+      </ul>
+      <h2 id="saving-pages-in-your-browser">Saving pages in your browser</h2>
+      <ul class="link-list">
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API" rel="noopener"><span>IndexedDB API (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>The built-in database that keeps your library.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB" rel="noopener"><span>Using IndexedDB (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>A step-by-step guide.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria" rel="noopener"><span>Storage quotas and eviction (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How much a site can save, and when browsers clear it.</p></li>
+        <li><a href="https://developer.chrome.com/docs/devtools/storage/indexeddb" rel="noopener"><span>View and change IndexedDB data in Chrome DevTools</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How to look inside your library, or clear it.</p></li>
+      </ul>
+      <h2 id="photos-and-camera">Photos and camera</h2>
+      <ul class="link-list">
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia" rel="noopener"><span>getUserMedia (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How a page asks to use your camera.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/file" rel="noopener"><span>File input (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How choosing a photo works.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts" rel="noopener"><span>Secure contexts (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>Why the camera needs a secure (https) page.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/createImageBitmap" rel="noopener"><span>createImageBitmap (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How photos are opened quickly.</p></li>
+      </ul>
+      <h2 id="printing">Printing</h2>
+      <ul class="link-list">
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@page" rel="noopener"><span>The @page rule (MDN)</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How paper size and margins are set.</p></li>
+      </ul>
+      <h2 id="hosting-on-netlify">Hosting on Netlify</h2>
+      <ul class="link-list">
+        <li><a href="https://docs.netlify.com/manage/routing/headers/" rel="noopener"><span>Netlify headers</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How the site sets its response headers.</p></li>
+        <li><a href="https://docs.netlify.com/build/configure-builds/file-based-configuration/" rel="noopener"><span>Netlify file-based configuration</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>The netlify.toml file.</p></li>
+        <li><a href="https://docs.netlify.com/build/caching/caching-overview/" rel="noopener"><span>Netlify caching overview</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>Why the engine is downloaded only once.</p></li>
+        <li><a href="https://docs.netlify.com/deploy/deploy-overview/" rel="noopener"><span>Netlify deploy overview</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How the site is published.</p></li>
+        <li><a href="https://docs.netlify.com/manage/security/content-security-policy/" rel="noopener"><span>Netlify Content Security Policy</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How the site restricts what code can run.</p></li>
+      </ul>
+      <h2 id="design-and-accessibility">Design and accessibility</h2>
+      <ul class="link-list">
+        <li><a href="https://developer.apple.com/design/human-interface-guidelines" rel="noopener"><span>Apple Human Interface Guidelines</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>The design principles that shaped the app (a style influence; this app uses no Apple images or symbols).</p></li>
+        <li><a href="https://www.w3.org/TR/WCAG22/" rel="noopener"><span>Web Content Accessibility Guidelines 2.2</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>The contrast and keyboard rules the app aims to meet.</p></li>
+      </ul>
+      <h2 id="this-project">This project</h2>
+      <ul class="link-list">
+        <li><a href="https://github.com/elisathrs/photo-to-line-art-studio" rel="noopener"><span>Line-Art Studio on GitHub</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>The source code and the research notes.</p></li>
+        <li><a href="https://github.com/elisathrs/photo-to-line-art-studio/blob/main/docs/README.md" rel="noopener"><span>Research notes in the repository</span><svg class="icon ext-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-external"/></svg><span class="sr-only"> (opens another site)</span></a><p>How the engine, worker, storage and deploy were tested. Link path assumes the default branch is main.</p></li>
+      </ul>
+      <nav class="static-footer" aria-label="More">
+        <a href="/how-it-works.html" data-testid="link-how">How it works</a>
+        <a href="/" data-testid="back-to-app-footer">Back to Line-Art Studio</a>
+      </nav>
+    </article>
+  </main>
+</body>
+</html>

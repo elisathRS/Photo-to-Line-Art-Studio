@@ -59,8 +59,17 @@ function cssMs(name, fallback) {
  * @param {{action?:string, onAction?:Function, onEnd?:(reason:'timeout'|'action'|'replaced'|'dismissed')=>void, tone?:'success'|'info'|'error', describedBy?:string}} [opts]
  */
 export function toast(text, opts = {}) {
-  toastQueue.push({ text, opts });
+  const item = { text, opts, ctx: null };
+  toastQueue.push(item);
   if (!currentToast) showNextToast();
+  /** cancel(): drop it from the queue, or end it now if it is showing (onEnd gets 'replaced'). */
+  return {
+    cancel() {
+      const i = toastQueue.indexOf(item);
+      if (i >= 0) { toastQueue.splice(i, 1); return; }
+      if (item.ctx) endToast(item.ctx, 'replaced');
+    },
+  };
 }
 
 function showNextToast() {
@@ -73,6 +82,7 @@ function showNextToast() {
     icon(opts.tone === 'error' ? 'alert' : opts.tone === 'info' ? 'info' : 'check', 'icon-s toast-icon'),
     h('span', { class: 'toast-text', text }));
   const ctx = { el, timer: 0, ended: false, opts };
+  item.ctx = ctx;
   if (opts.action) {
     const btn = h('button', { type: 'button', class: 'btn btn-plain toast-action', 'data-testid': 'toast-action' }, opts.action);
     btn.addEventListener('click', () => { try { opts.onAction && opts.onAction(); } finally { endToast(ctx, 'action'); } });

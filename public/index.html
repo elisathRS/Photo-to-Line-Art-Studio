@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f12" media="(prefers-color-scheme: dark)">
+  <title>Line-Art Studio</title>
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ===== header (shared by all views; the buttons shown depend on the view) ===== -->
+  <header class="app-header glass app-chrome" id="app-header">
+    <div class="header-row">
+      <div class="header-lead">
+        <a class="wordmark" id="wordmark" href="/" data-testid="wordmark">Line-Art Studio</a>
+        <button type="button" class="btn btn-plain" id="btn-start-over" data-testid="start-over" hidden>Start over</button>
+        <button type="button" class="btn btn-plain" id="btn-back" data-testid="back" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-chevron-left"/></svg><span>Back</span></button>
+        <button type="button" class="btn btn-plain" id="btn-close-camera" data-testid="close-camera" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-close"/></svg><span>Close camera</span></button>
+      </div>
+      <div class="header-trail">
+        <button type="button" class="btn btn-plain btn-toggle" id="btn-compare" data-testid="compare-toggle" aria-pressed="false" disabled hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-compare"/></svg><span>Original</span></button>
+        <div class="menu-wrap" id="page-more-wrap" hidden>
+          <button type="button" class="btn btn-plain" id="btn-page-more" data-testid="page-more" aria-controls="page-more-menu"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-more"/></svg><span>More</span></button>
+          <div class="menu" id="page-more-menu" role="menu" aria-label="More" hidden>
+            <button type="button" role="menuitem" class="menu-item" id="pm-rename" data-testid="page-menu-rename" tabindex="-1">Rename</button>
+            <button type="button" role="menuitem" class="menu-item" id="pm-adjust" data-testid="page-menu-adjust" tabindex="-1">Adjust</button>
+            <button type="button" role="menuitem" class="menu-item menu-item-danger" id="pm-delete" data-testid="page-menu-delete" tabindex="-1"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-trash"/></svg><span>Delete</span></button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-plain btn-collapse" id="btn-new-page" data-testid="new-page" aria-label="New page" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-plus"/></svg><span class="btn-label">New page</span></button>
+        <button type="button" class="btn btn-plain btn-collapse" id="btn-help" data-testid="help-button" aria-label="Help"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-help"/></svg><span class="btn-label">Help</span></button>
+      </div>
+      <div class="status-chip" id="engine-chip" data-testid="engine-status" data-state="loading" role="status">
+        <svg class="icon icon-s icon-spin" id="chip-spinner" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-spinner"/></svg>
+        <span class="chip-text" id="chip-text">Getting the drawing engine ready…</span>
+        <button type="button" class="btn btn-plain btn-small" id="chip-cancel" data-testid="engine-chip-cancel" hidden>Cancel</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1" class="app-chrome">
+    <div id="banner" class="banner-region" data-testid="banner-region"></div>
+
+    <!-- ===== S1 library ===== -->
+    <section id="view-library" data-view="library" aria-labelledby="lib-empty-title">
+      <div id="lib-loading" class="lib-loading" data-testid="library-loading">
+        <p class="inline-status" role="status"><svg class="icon icon-s icon-spin" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-spinner"/></svg><span>Opening your library…</span></p>
+        <div class="grid skeleton-grid" aria-hidden="true">
+          <div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div>
+        </div>
+      </div>
+
+      <div id="lib-empty" class="empty-state" hidden>
+        <svg class="icon icon-xl empty-icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-photo"/></svg>
+        <h1 id="lib-empty-title" tabindex="-1">Turn a photo into a coloring page</h1>
+        <p class="empty-body">Choose a photo or use your camera to start.</p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-primary" data-choose data-testid="choose-photo"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-photo"/></svg><span>Choose photo</span></button>
+          <button type="button" class="btn btn-secondary" id="btn-use-camera" data-testid="use-camera"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-camera"/></svg><span>Use camera</span></button>
+        </div>
+        <p class="caption drop-caption">Or drop a photo here</p>
+        <p class="caption">Your photos stay on this device.</p>
+      </div>
+
+      <div id="lib-grid-wrap" hidden>
+        <div class="lib-head">
+          <h1 id="lib-title" tabindex="-1">Your pages</h1>
+          <p class="caption lib-meta"><span id="lib-count" data-testid="library-count"></span> · <span>Newest first</span></p>
+        </div>
+        <ul class="grid library-grid" id="library-list" data-testid="library-list"></ul>
+      </div>
+
+      <div id="lib-error" class="inline-error" hidden role="alert" data-testid="library-error"></div>
+    </section>
+
+    <!-- ===== S2 camera ===== -->
+    <section id="view-camera" data-view="camera" aria-labelledby="camera-title" hidden>
+      <div class="camera-wrap">
+        <h1 id="camera-title" tabindex="-1" class="view-title">Take a photo</h1>
+        <div class="camera-frame" id="camera-frame" data-testid="camera-frame">
+          <video id="camera-video" playsinline muted autoplay aria-label="Live camera view" data-testid="camera-video"></video>
+          <img id="camera-still" alt="" hidden>
+          <p class="camera-msg inline-status" id="camera-starting" role="status"><svg class="icon icon-s icon-spin" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-spinner"/></svg><span>Starting camera…</span></p>
+          <div class="camera-bar glass-thick" id="camera-bar" hidden>
+            <button type="button" class="shutter" id="btn-shutter" data-testid="shutter" aria-label="Take photo"></button>
+            <div class="camera-after" id="camera-after" hidden>
+              <button type="button" class="btn btn-secondary" id="btn-retake" data-testid="retake">Retake</button>
+              <button type="button" class="btn btn-primary" id="btn-use-photo" data-testid="use-photo">Use this photo</button>
+            </div>
+          </div>
+        </div>
+        <div class="inline-error" id="camera-error" role="alert" hidden data-testid="camera-error"></div>
+        <button type="button" class="btn btn-secondary" id="btn-choose-instead" data-choose data-testid="choose-instead">Choose photo instead</button>
+      </div>
+    </section>
+
+    <!-- ===== S3 adjust ===== -->
+    <section id="view-adjust" data-view="adjust" aria-labelledby="adjust-title" hidden>
+      <h1 id="adjust-title" class="sr-only" tabindex="-1">Adjust your page</h1>
+      <div class="preview-area">
+        <div class="paper-frame preview-frame" id="preview-frame" data-testid="preview">
+          <img class="compare-original" id="original-img" alt="Your original photo" data-testid="original-image">
+          <img class="preview-img" id="preview-img" alt="Preview of your coloring page" data-testid="preview-image" hidden>
+          <p class="updating float-solid" id="updating" role="status" hidden>Updating preview…</p>
+          <div class="work-indicator float-solid" id="work" data-testid="work-indicator" hidden>
+            <p class="work-text" role="status">Drawing your page…</p>
+            <div class="progress" role="progressbar" aria-label="Drawing your page"><span></span></div>
+            <button type="button" class="btn btn-secondary btn-small" id="btn-cancel-work" data-testid="cancel">Cancel</button>
+          </div>
+        </div>
+        <p class="waiting caption" id="waiting" data-testid="engine-waiting" hidden>Waiting for the drawing engine…</p>
+        <div class="inline-error preview-error" id="preview-error" role="alert" hidden data-testid="preview-error"></div>
+      </div>
+
+      <div class="panel glass-thick" id="panel" data-testid="adjust-panel">
+        <div class="panel-body" id="panel-body">
+          <div class="slider-row" id="row-detail">
+            <div class="slider-head">
+              <label for="detail" id="detail-label">Detail</label>
+              <span class="readout" id="detail-readout" aria-hidden="true">6 / 10</span>
+            </div>
+            <input type="range" id="detail" name="detail" min="1" max="10" step="1" value="6" data-testid="detail-slider" aria-describedby="detail-ends">
+            <div class="slider-ends" id="detail-ends" aria-hidden="true"><span>Fewer lines</span><span>More lines</span></div>
+            <p class="hint" id="first-hint" hidden><svg class="icon icon-s" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-info"/></svg><span>Move Detail to add or remove lines.</span></p>
+          </div>
+
+          <div class="slider-row" id="row-thickness">
+            <div class="slider-head">
+              <label for="thickness" id="thickness-label">Line thickness</label>
+              <span class="readout" id="thickness-readout" aria-hidden="true">3 / 5</span>
+            </div>
+            <input type="range" id="thickness" name="thickness" min="1" max="5" step="1" value="3" data-testid="thickness-slider" aria-describedby="thickness-ends">
+            <div class="slider-ends" id="thickness-ends" aria-hidden="true"><span>Thin</span><span>Thick</span></div>
+            <p class="hint" id="print-tip" hidden><svg class="icon icon-s" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-info"/></svg><span>Tip: thickness 2 or more prints best for crayons.</span></p>
+          </div>
+
+          <button type="button" class="btn btn-plain disclosure" id="btn-more-options" data-testid="more-options" aria-expanded="false" aria-controls="extras"><span>More options</span><svg class="icon icon-s disclosure-chevron" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-chevron-left"/></svg></button>
+
+          <div class="extras" id="extras" hidden>
+            <fieldset class="field-group" id="fs-preset">
+              <legend>Preset</legend>
+              <div class="chips" data-testid="preset-group">
+                <label class="chip"><input type="radio" name="preset" value="pet" data-testid="preset-pet"><span class="chip-face"><svg class="icon icon-xs chip-check" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-check"/></svg><span>Pet</span></span></label>
+                <label class="chip"><input type="radio" name="preset" value="portrait" data-testid="preset-portrait"><span class="chip-face"><svg class="icon icon-xs chip-check" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-check"/></svg><span>Portrait</span></span></label>
+                <label class="chip"><input type="radio" name="preset" value="landscape" data-testid="preset-landscape"><span class="chip-face"><svg class="icon icon-xs chip-check" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-check"/></svg><span>Landscape</span></span></label>
+              </div>
+            </fieldset>
+            <fieldset class="field-group" id="fs-style">
+              <legend>Style</legend>
+              <div class="segmented" data-testid="style-group">
+                <label class="segment"><input type="radio" name="style" value="outline" data-testid="style-outline"><span>Outline</span></label>
+                <label class="segment"><input type="radio" name="style" value="sketch" data-testid="style-sketch"><span>Sketch</span></label>
+                <label class="segment"><input type="radio" name="style" value="both" data-testid="style-both"><span>Both</span></label>
+              </div>
+            </fieldset>
+          </div>
+        </div>
+        <div class="panel-foot">
+          <button type="button" class="btn btn-primary btn-block" id="btn-save" data-testid="save" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-save"/></svg><span>Save page</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== S4 page view ===== -->
+    <section id="view-page" data-view="page" aria-labelledby="page-title" hidden>
+      <div class="page-layout">
+        <div class="page-stage">
+          <div class="page-heading">
+            <h1 id="page-title" tabindex="-1" data-testid="page-title"></h1>
+            <p class="caption" id="page-date"></p>
+          </div>
+          <div class="paper-frame page-frame">
+            <img class="page-view" id="page-img" alt="" data-testid="page-image" hidden>
+            <div class="skeleton page-skeleton" id="page-skeleton" aria-hidden="true"></div>
+          </div>
+          <div class="inline-error" id="page-error" role="alert" hidden data-testid="page-error"></div>
+        </div>
+        <div class="panel page-panel glass-thick" id="page-actions" data-testid="page-actions">
+          <button type="button" class="btn btn-primary" id="btn-print" data-testid="print"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-print"/></svg><span>Print</span></button>
+          <button type="button" class="btn btn-secondary" id="btn-download" data-testid="download"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-download"/></svg><span>Download PNG</span></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer app-chrome" id="site-footer">
+    <nav aria-label="About" class="footer-links">
+      <a href="/how-it-works.html" data-testid="link-how">How it works</a>
+      <a href="/resources.html" data-testid="link-resources">Resources</a>
+    </nav>
+  </footer>
+
+  <!-- ===== overlays ===== -->
+  <div id="toasts" class="toasts app-chrome" role="status" aria-live="polite" aria-atomic="false" data-testid="toasts"></div>
+  <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="live-region"></div>
+
+  <div class="drop-overlay app-chrome" id="drop-overlay" hidden aria-hidden="true">
+    <div class="drop-card"><svg class="icon icon-xl" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-photo"/></svg><p>Drop a photo to start</p></div>
+  </div>
+
+  <input type="file" id="file-input" class="sr-only" accept="image/*" data-testid="file-input" tabindex="-1" aria-label="Choose photo">
+
+  <!-- Save -->
+  <dialog id="dlg-save" class="dialog" aria-labelledby="save-title" data-testid="save-dialog">
+    <form method="dialog" id="form-save" novalidate>
+      <h2 id="save-title" tabindex="-1">Save page</h2>
+      <div class="field">
+        <label for="save-name">Name</label>
+        <input type="text" id="save-name" name="name" maxlength="80" autocomplete="off" placeholder="Untitled page" data-testid="save-name" data-autofocus>
+      </div>
+      <p class="inline-status" id="save-status" role="status" data-testid="save-status" hidden></p>
+      <div class="inline-error" id="save-error" role="alert" hidden data-testid="save-error"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="save-cancel" data-testid="save-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="save-confirm" data-testid="save-confirm">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Rename -->
+  <dialog id="dlg-rename" class="dialog" aria-labelledby="rename-title" data-testid="rename-dialog">
+    <form method="dialog" id="form-rename" novalidate>
+      <h2 id="rename-title" tabindex="-1">Rename page</h2>
+      <div class="field">
+        <label for="rename-name">Name</label>
+        <input type="text" id="rename-name" name="name" maxlength="80" autocomplete="off" data-testid="rename-name" data-autofocus aria-describedby="rename-error">
+        <p class="field-error" id="rename-error" hidden data-testid="rename-error"><svg class="icon icon-s" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-alert"/></svg><span>Type a name to save.</span></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="rename-cancel" data-testid="rename-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="rename-confirm" data-testid="rename-confirm">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Print -->
+  <dialog id="dlg-print" class="dialog" aria-labelledby="print-title" data-testid="print-dialog">
+    <form method="dialog" id="form-print">
+      <h2 id="print-title" tabindex="-1">Print page</h2>
+      <fieldset class="field-group">
+        <legend>Paper size</legend>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="paper" value="a4" data-testid="paper-a4"><span class="chip-face"><svg class="icon icon-xs chip-check" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-check"/></svg><span>A4</span></span></label>
+          <label class="chip"><input type="radio" name="paper" value="letter" data-testid="paper-letter"><span class="chip-face"><svg class="icon icon-xs chip-check" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-check"/></svg><span>Letter</span></span></label>
+        </div>
+      </fieldset>
+      <fieldset class="field-group">
+        <legend>Orientation</legend>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="orient" value="auto" data-testid="orient-auto"><span class="chip-face"><svg class="icon icon-xs chip-check" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-check"/></svg><span>Automatic</span></span></label>
+          <label class="chip"><input type="radio" name="orient" value="portrait" data-testid="orient-portrait"><span class="chip-face"><svg class="icon icon-xs chip-check" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-check"/></svg><span>Portrait</span></span></label>
+          <label class="chip"><input type="radio" name="orient" value="landscape" data-testid="orient-landscape"><span class="chip-face"><svg class="icon icon-xs chip-check" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-check"/></svg><span>Landscape</span></span></label>
+        </div>
+      </fieldset>
+      <p class="hint" id="print-thin" hidden><svg class="icon icon-s" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-info"/></svg><span>These lines are thin and may be faint on paper. Thickness 2 or more prints best.</span></p>
+      <p class="caption">Only the coloring page prints.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="print-cancel" data-testid="print-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="print-go" data-testid="print-go">Print</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Alert (reset, start over, delete originals): configured by JS -->
+  <dialog id="dlg-alert" class="dialog" role="alertdialog" aria-labelledby="alert-title" aria-describedby="alert-text" data-testid="alert-dialog">
+    <h2 id="alert-title" tabindex="-1"></h2>
+    <p id="alert-text" class="dialog-text"></p>
+    <p id="alert-tip" class="dialog-text caption" hidden></p>
+    <p class="inline-status" id="alert-status" role="status" data-testid="alert-status" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" id="alert-cancel" data-testid="alert-cancel" data-autofocus>Cancel</button>
+      <button type="button" class="btn btn-danger" id="alert-confirm" data-testid="alert-confirm"></button>
+    </div>
+  </dialog>
+
+  <!-- Help / Storage (bottom sheet under 900 px, dialog above) -->
+  <dialog id="dlg-help" class="dialog sheet" aria-labelledby="help-title" data-testid="help-dialog">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <div id="help-main">
+      <h2 id="help-title" tabindex="-1">Help</h2>
+      <ul class="help-links">
+        <li><a href="/how-it-works.html" id="help-how" data-testid="help-how"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-help"/></svg><span>How it works</span></a></li>
+        <li><a href="/resources.html" id="help-resources" data-testid="help-resources"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-book"/></svg><span>Resources</span></a></li>
+      </ul>
+      <section class="help-section" aria-labelledby="help-storage-h">
+        <h3 id="help-storage-h">Storage</h3>
+        <p id="help-usage" data-testid="storage-usage"></p>
+        <p class="hint" id="help-nearly" hidden><svg class="icon icon-s" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-alert"/></svg><span>Your device is almost out of space for pages. Delete old pages to keep saving.</span></p>
+        <button type="button" class="btn btn-secondary" id="btn-manage-storage" data-testid="manage-storage">Manage storage</button>
+      </section>
+      <section class="help-section" aria-labelledby="help-trouble-h">
+        <h3 id="help-trouble-h">Trouble?</h3>
+        <p>Drawing engine stuck? Reset it.</p>
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary" id="btn-reset-engine" data-testid="reset-engine">Reset engine</button>
+          <button type="button" class="btn btn-secondary" id="btn-reload-library" data-testid="reload-library">Reload library</button>
+        </div>
+      </section>
+      <section class="help-section help-danger" aria-labelledby="help-danger-h">
+        <h3 id="help-danger-h">Reset app data</h3>
+        <p>Deletes every saved page and photo from this device and returns the app to how it was on day one.</p>
+        <button type="button" class="btn btn-danger-quiet" id="btn-reset-data" data-testid="reset-app-data"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-trash"/></svg><span>Reset app data</span></button>
+      </section>
+      <p class="inline-status" id="help-status" role="status" data-testid="help-status" hidden></p>
+      <div class="dialog-actions"><button type="button" class="btn btn-primary" id="help-done" data-testid="help-done">Done</button></div>
+    </div>
+
+    <div id="help-storage" hidden>
+      <div class="sheet-top"><button type="button" class="btn btn-plain" id="storage-back" data-testid="storage-back"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons/icons.svg#icon-chevron-left"/></svg><span>Back</span></button></div>
+      <h2 id="storage-title" tabindex="-1">Storage</h2>
+      <p id="storage-usage-2"></p>
+      <p id="storage-pages" data-testid="storage-pages"></p>
+      <p id="storage-originals" data-testid="storage-originals"></p>
+      <button type="button" class="btn btn-danger-quiet" id="btn-delete-originals" data-testid="delete-originals" hidden>Delete original photos</button>
+      <p class="inline-status" id="storage-status" role="status" hidden></p>
+      <div class="dialog-actions"><button type="button" class="btn btn-primary" id="storage-done" data-testid="storage-done">Done</button></div>
+    </div>
+  </dialog>
+
+  <!-- print sheet: only the coloring page prints -->
+  <div class="print-sheet" id="print-sheet" aria-hidden="true">
+    <img id="print-img" alt="">
+    <p class="print-footer" id="print-footer"></p>
+  </div>
+</body>
+</html>
