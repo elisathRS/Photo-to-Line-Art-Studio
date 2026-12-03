@@ -26,13 +26,17 @@ Kinds: toast = auto-dismiss, `aria-live="polite"`; banner = non-blocking, stays 
 | `nav.backToApp` | Back to Line-Art Studio |
 | `nav.backToPage` | Back |
 | `nav.more` | More |
-| `nav.dismiss` | Dismiss |
+| `nav.dismiss` | Dismiss (icon button on info banners; accessible name "Dismiss") |
+| `nav.onThisPage` | On this page (jump list heading on How it works and Resources) |
+
+Below 480 px, `nav.newPage` and `nav.help` are icon-only; their text is the `aria-label`. External links on the static pages show `icon-external` (decorative) plus the hidden text " (opens another site)".
 
 ## 2. Library and first run
 
 | Key | Kind | Text | Buttons |
 |---|---|---|---|
-| `library.empty` | empty state | Turn any photo into a coloring page. Choose a photo or use your camera to start. | Choose photo, Use camera |
+| `library.emptyTitle` | h1 when the library is empty | Turn a photo into a coloring page | none |
+| `library.empty` | empty state body | Choose a photo or use your camera to start. | Choose photo, Use camera |
 | `library.emptyPrivacy` | caption under empty state | Your photos stay on this device. | none |
 | `library.title` | heading | Your pages | none |
 | `library.count` | status | {n} pages | none |
@@ -51,14 +55,15 @@ Card menu items: `page.open` Open, `page.rename` Rename, `page.download` Downloa
 |---|---|---|---|
 | `input.choose` | button | Choose photo | none |
 | `input.camera` | button | Use camera | none |
-| `input.dropZone` | caption | Or drop a photo here | none |
+| `input.dropZone` | caption (hidden when `(hover: none)`) | Or drop a photo here | none |
 | `input.reading` | status | Opening your photo… | Cancel |
 | `camera.title` | heading | Take a photo | none |
 | `camera.starting` | status | Starting camera… | none |
 | `camera.shutter` | button (accessible name) | Take photo | none |
 | `camera.retake` | button | Retake | none |
 | `camera.use` | button | Use this photo | none |
-| `camera.close` | button | Close camera | none |
+| `camera.close` | button (header row above the frame) | Close camera | none |
+| `camera.chooseInstead` | link-button, shown once under the live view | Choose photo instead | none |
 | `camera.ready` | live announcement | Camera ready | none |
 | `camera.captured` | live announcement | Photo taken | none |
 
@@ -76,11 +81,13 @@ Card menu items: `page.open` Open, `page.rename` Rename, `page.download` Downloa
 | `adjust.detail` | Detail |
 | `adjust.detailLow` | Fewer lines |
 | `adjust.detailHigh` | More lines |
-| `adjust.detailValue` | Detail {n} of 10 |
+| `adjust.detailReadout` | {n} / 10 (visible readout, `aria-hidden`) |
+| `adjust.detailValue` | Detail {n} of 10 (`aria-valuetext` only, never shown) |
 | `adjust.thickness` | Line thickness |
 | `adjust.thicknessLow` | Thin |
 | `adjust.thicknessHigh` | Thick |
-| `adjust.thicknessValue` | Line thickness {n} of 5 |
+| `adjust.thicknessReadout` | {n} / 5 (visible readout, `aria-hidden`) |
+| `adjust.thicknessValue` | Line thickness {n} of 5 (`aria-valuetext` only, never shown) |
 | `adjust.style` | Style |
 | `adjust.styleOutline` | Outline |
 | `adjust.styleSketch` | Sketch |
@@ -89,7 +96,7 @@ Card menu items: `page.open` Open, `page.rename` Rename, `page.download` Downloa
 | `adjust.presetPet` | Pet |
 | `adjust.presetPortrait` | Portrait |
 | `adjust.presetLandscape` | Landscape |
-| `adjust.presetCustom` | Custom |
+| `adjust.moreOptions` | More options (disclosure button on phones; reveals Preset and Style) |
 | `adjust.printTip` | Tip: thickness 2 or more prints best for crayons. |
 | `adjust.firstHint` | Move Detail to add or remove lines. |
 | `adjust.save` | Save page |
@@ -98,7 +105,7 @@ Card menu items: `page.open` Open, `page.rename` Rename, `page.download` Downloa
 | `adjust.discardConfirmText` | Your changes to this page will be lost. |
 | `adjust.discardConfirmYes` | Start over (destructive button; the other button is Cancel) |
 
-Preset buttons set the sliders and style. A preset chip is selected only while Detail, Thickness and Style all equal that preset's values (derived, see ux-flows §3.4); otherwise no chip is selected. There is no "Custom" chip: `adjust.presetCustom` is only the group's spoken value when nothing is selected ("Preset: Custom") and is never shown as a button. The selected style and preset show a checkmark as well as a tint.
+Preset buttons set the sliders and style. A preset chip is selected only while Detail, Thickness and Style all equal that preset's values (derived, see ux-flows §3.4); otherwise no chip is selected. There is no "Custom" chip and no spoken "Custom" value (`adjust.presetCustom` is removed). A selected preset chip shows a checkmark as well as a tint. The Style control is a segmented control: the selected segment is a raised pill, with no checkmark. On phones Preset and Style sit behind `adjust.moreOptions`.
 
 ## 5. Working, progress, done
 
@@ -116,7 +123,7 @@ Preset buttons set the sliders and style. A preset chip is selected only while D
 | `save.nameLabel` | field label | Name | none |
 | `save.namePlaceholder` | field hint | Untitled page | none |
 | `save.success` | toast (6 s, it has an action) | Saved to your library | Open |
-| `save.firstPersist` | toast (first save only, if browser grants it) | Your library is now kept safe on this device. | none |
+| `save.firstPersist` | toast (first save only, if browser grants it; queued, shows after `save.success` ends; 4 s) | Your library is now kept safe on this device. | none |
 
 Notes: "Getting the drawing engine ready" is shown as a small status chip; the picker and library stay usable. Under 1 s the "Drawing your page…" indicator is not shown. `engine.loadingSlow` replaces `engine.loading` after 8 s with a determinate bar if the browser reports download size, otherwise indeterminate.
 
@@ -127,7 +134,8 @@ Notes: "Getting the drawing engine ready" is shown as a small status chip; the p
 | `page.renameTitle` | sheet title | Rename page | Save, Cancel |
 | `page.renameError` | inline | Type a name to save. | none |
 | `page.imageAlt` | image alt | Coloring page: {title} | none |
-| `page.downloadStarted` | toast | Downloading {title}.png | none |
+| `page.adjust` | More-menu item (S4; omitted if no original kept) | Adjust | none |
+| `page.downloadStarted` | toast (`{title}` cut to about 30 characters with an ellipsis) | Downloading {title}.png | none |
 | `delete.undo` | toast | Page deleted | Undo |
 | `delete.undone` | live announcement | Page restored | none |
 
@@ -149,7 +157,7 @@ Single delete never uses an alert. The toast stays 6 s; keyboard focus on it pau
 | `print.go` | Print |
 | `print.hint` | Only the coloring page prints. |
 | `print.thinWarning` | These lines are thin and may be faint on paper. Thickness 2 or more prints best. |
-| `print.disabled` | Save or open a page to print. |
+| `print.disabled` | Save or open a page to print. (Shown as visible text beside a Print button that has to stay on screen; otherwise Print is not rendered when there is no page.) |
 | `print.footer` | {title}, made with Line-Art Studio |
 
 `print.go` opens the browser's print dialog. The footer line is small type under the image and is on by default in v1 (see ux-flows §7); there is no setting for it.
@@ -172,7 +180,7 @@ Each error has one primary button. "Details" is a disclosure under the message f
 | `error.cameraInUse` | camera | inline | The camera is busy in another app. Close that app and try again. | Try again |
 | `error.storageFull` | H | inline (near Save) | There's no space left for new pages. Delete old pages or originals to make room. | Manage storage |
 | `error.saveFailed` | K | inline | Your page wasn't saved. Try again. | Try again |
-| `error.dbBlocked` | F | banner | Another tab of Line-Art Studio is using an older version of your library. Close it and this page will continue. | none (continues by itself) |
+| `error.dbBlocked` | F | banner, `role="status"` | Another Line-Art Studio tab is open. Close it to continue. | none (continues by itself) |
 | `error.dbUpgradeStuck` | F | banner | Your library can't update yet. Close other Line-Art Studio tabs, then reload. | Reload |
 | `error.dbResetBlocked` | F | inline in dialog | Another tab is still open. Close other Line-Art Studio tabs, then try again. | Try again |
 | `error.versionNewer` | G | banner | Your library was updated by a newer version of the app. Reload to continue. | Reload |
@@ -199,20 +207,20 @@ Each error has one primary button. "Details" is a disclosure under the message f
 | `storage.originalsDeleted` | toast | Original photos deleted | Undo is not offered |
 | `storage.originalsConfirmTitle` | alert title | Delete original photos? | none |
 | `storage.originalsConfirmText` | alert text | Your coloring pages stay. Only the photos they came from are removed. | Delete original photos, Cancel |
-| `info.privateWindow` | banner (dismissible for the session) | Pages saved in a private window are deleted when you close it. Download any page you want to keep. | Dismiss (`nav.dismiss`, icon button, accessible name "Dismiss") |
+| `info.privateWindow` | banner, `role="status"` (dismissible for the session) | Pages saved in a private window are deleted when you close it. Download any page you want to keep. | Dismiss (`nav.dismiss`, icon button, accessible name "Dismiss") |
 | `info.safari7day` | help text only (Help page, not a banner) | Some browsers delete a site's saved data after a week without use. Download pages you want to keep. | none |
-| `offline.banner` | banner | You're offline. Your library still works. | none |
+| `offline.banner` | banner, `role="status"`, dismissible | You're offline. Your library still works. | Dismiss (`nav.dismiss`) |
 | `offline.back` | live announcement | Back online | none |
 
 Export: **v1 has no library export** (orchestrator decision, Wave 2). `info.privateWindow` therefore tells people to download pages one by one, and no dialog, banner or help text may promise an export. Reserved for later, not shown in v1: `export.button` Export library, `export.working` Preparing your download…, `export.done` Download ready.
 
 Feedback inside a modal sheet or dialog (Help, Storage, Rename, Print) is an inline status line inside that sheet, not a toast: a modal makes the rest of the page inert, so a toast outside it could be hidden from, and unreachable by, keyboard and screen-reader users. That applies to `help.engineReset` and `storage.originalsDeleted`.
 
-Toast timing: 4 s, or 6 s when the toast has an action (Open, Undo). Hover or keyboard focus pauses the timer. A toast never carries the only copy of important information.
+Toast timing: 4 s, or 6 s when the toast has an action (Open, Undo). Hover or keyboard focus pauses the timer. One toast shows at a time; the rest queue. `{title}` in any toast is cut to about 30 characters with an ellipsis. A toast never carries the only copy of important information.
 
 ## 10. Help and Reset app data
 
-Help opens as a sheet from the header (`nav.help`), one sheet at a time, closed with Done or Esc.
+Help opens from the header (`nav.help`) as a bottom sheet under 900 px and a centred dialog above, one at a time, closed with Done or Esc. Storage replaces Help's content in place with a Back button (`nav.backToPage`, "Back"). Save, Rename and Print are centred dialogs at all widths. Dialogs and alerts use solid surfaces.
 
 | Key | Text |
 |---|---|

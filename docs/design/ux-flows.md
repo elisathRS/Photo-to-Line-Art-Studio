@@ -24,8 +24,8 @@ Single-page app plus two static pages.
 | S2 | Camera | `/` (overlay view) | Take photo |
 | S3 | Adjust (new page, or editing a saved page) | `/` (view) | Save page |
 | S4 | Page view (one saved page, large) | `/` (view) | Print |
-| S5 | Print sheet (paper options) | `/` (sheet over S4/S3) | Print |
-| S6 | Help sheet (includes Reset app data, Storage) | `/` (sheet) | Done |
+| S5 | Print dialog (paper options, centred at all widths) | `/` (dialog over S4/S3) | Print |
+| S6 | Help (bottom sheet under 900 px, dialog above; includes Reset app data; Storage replaces its content in place) | `/` (sheet) | Done |
 | S7 | How it works | `/how-it-works.html` | Back to Line-Art Studio |
 | S8 | Resources | `/resources.html` | Back to Line-Art Studio |
 
@@ -152,7 +152,7 @@ Cancel at the load stage never cancels the download (nothing to cancel for the u
 
 ### 3.8 Print (S5, from S3, S4 or a card menu)
 
-Print is a toolbar button, disabled (`aria-disabled`, dimmed, with `print.disabled` as its description) when there is no page (empty library and no preview). Print from S3 prints the current preview even if unsaved.
+Print appears only where a page exists: S4 (always) and the card menu. On S3 it is shown only once a first result exists. When there is no page at all, **Print is not rendered** (it is never a dead dimmed button with a hidden reason). Where a Print button must stay visible for layout reasons it is `aria-disabled` and `print.disabled` is shown as visible text next to it, also linked by `aria-describedby`. Print from S3 prints the current preview even if unsaved.
 
 1. Tap Print opens the print sheet (S5): paper size A4 or Letter (radio, default from locale: Letter if the browser language region is US, CA or MX; else A4), orientation Automatic (default), Portrait, Landscape. Automatic picks from the image aspect ratio (wider than tall is landscape).
 2. If the page's thickness is 1, show `print.thinWarning` inline in the sheet (not blocking).
@@ -163,7 +163,7 @@ Print is a toolbar button, disabled (`aria-disabled`, dimmed, with `print.disabl
 
 ## 4. Settings and Help (S6)
 
-Opened by the header "Help" button as a single sheet with Done. Contents, top to bottom:
+Opened by the header "Help" button as a single sheet with Done: a bottom sheet under 900 px, a centred dialog from 900 px (solid, not glass). "Manage storage" swaps the content in place to Storage with a Back button; Back returns to Help; Done closes either. Contents, top to bottom:
 
 1. Links: How it works, Resources (`help.howLink`, `help.resourcesLink`).
 2. Storage row: usage text (`storage.usage`) and, if used more than 80 %, `storage.nearlyFull`. Button Manage storage opens the Storage list (S6b) with the original photos total and Delete original photos (confirm alert). v1 has no library export: nothing in Help, Storage or the Reset alert may offer or promise one. Confirmations inside a modal sheet (`help.engineReset`, `storage.originalsDeleted`) are an inline status line in the sheet, not a toast, because a modal makes the page behind it inert.
@@ -199,6 +199,8 @@ For every screen, all rows must exist and be reachable (Vera tests each).
 
 Offline behavior: listen to the `online` and `offline` events; `offline.banner` is non-blocking and announces politely; `offline.back` is announced and the banner closes. Nothing is blocked while offline except loading the engine for the first time.
 
+Banner dismissal: info banners (`info.privateWindow`, `offline.banner`) carry a Dismiss icon button (`nav.dismiss`, 44 px, accessible name "Dismiss") and use `role="status"`. Error banners that need action have their action button and use `role="alert"`; they are not dismissible until fixed. `error.dbBlocked` is short, has no button because it resolves by itself, and uses `role="status"` (not an alert, so it isn't read out assertively at every start-up); `error.dbUpgradeStuck` after 10 s is the one with Reload and `role="alert"`.
+
 Banner stacking: at most one banner at a time, in this priority: DB errors, engine errors, storage full/nearly full, private window, offline. Higher ones replace lower ones; lower ones return when the higher is resolved.
 
 ## 6. Error handling summary (maps docs/05 to copy)
@@ -233,9 +235,12 @@ A "Details" disclosure under each error shows the technical message (not user-bl
 ### Focus order (Tab)
 
 - **S1:** Skip to content, wordmark link, New page, Help, then banners (if any; a banner is in DOM before the grid so errors are found early), then Choose photo and Use camera (empty) or the grid cards in order (card link, then its More button), then footer links How it works and Resources.
-- **S2:** Close camera, video (not focusable), Take photo, Choose photo instead. After capture: Retake, Use this photo.
-- **S3:** Back, Compare, Preset group, Style group, Detail, Thickness, Save page. The preview image is not focusable.
-- **S4:** Back, Print, Download PNG, Rename, Adjust (if shown), Delete, More.
+- **S1 (under 480 px):** the same order; New page and Help are icon-only, with aria-labels. The status chip row follows the header.
+- **S2:** Close camera (header row above the frame), video (not focusable), Take photo, Choose photo instead. After capture: Retake, Use this photo.
+- **S3:** Start over, Original (compare), Detail, Thickness, More options (phones; opens Preset then Style right after it in the tab order), Save page. At 900 px and wider: Start over, Original, Preset, Style, Detail, Thickness, Save page. The preview image is not focusable. (There is no "Back" on S3.)
+- **S4:** Back, More (menu: Rename, Adjust if shown, Delete), Print, Download PNG (the bottom bar, or the right panel from 900 px; same order at every width).
+- **More menu (S4):** `role="menu"` opened by the More button (`aria-haspopup`, `aria-expanded`); items Rename, Adjust (omitted if no original was kept), Delete; arrows move, Esc closes and returns focus to More; Delete is last and destructive-styled, and uses the undo toast, not an alert.
+- **S7 and S8:** Skip link, Back to Line-Art Studio, "On this page" jump list, content, footer links.
 - **Sheets and alerts:** focus moves to the sheet heading (or the Cancel button for the reset alert); Tab is trapped inside; Esc closes; focus returns to the control that opened it. Only one sheet at a time.
 - After Delete, focus moves to the next card (or the previous, or the empty state heading). After Undo, focus moves to the restored card.
 - After Save, focus moves to the new card on S1 (or the toast's Open button if the toast has focus-pause).
@@ -243,11 +248,12 @@ A "Details" disclosure under each error shows the technical message (not user-bl
 ### Labels and roles
 
 - Native elements: `button`, `input type="range"`, `input type="file"`, radio groups in `fieldset` with `legend` (Preset, Style, Paper size, Orientation).
-- Sliders: visible label plus `aria-valuetext` ("Detail 6 of 10"); min/max labels ("Fewer lines", "More lines") are associated through `aria-describedby`.
+- Sliders: visible label plus a short visible readout ("6 / 10"; marked `aria-hidden` so it isn't read twice), and `aria-valuetext` carrying the long form ("Detail 6 of 10"); min/max labels ("Fewer lines", "More lines") are associated through `aria-describedby`.
 - Icon-only buttons carry `aria-label` (Take photo, Close camera, More actions for {title}).
 - Images: alt per copy §13. The `<video>` has `aria-label` "Live camera view".
 - One `h1` per view; sheets use `h2`; dialogs use `role="dialog"` or `alertdialog` with `aria-labelledby`/`aria-describedby`.
-- Never colour alone: errors have an icon and text; the selected radio has a checkmark.
+- Never colour alone: errors have an icon and text; the selected preset chip has a checkmark; the selected Style segment is a raised pill with an edge.
+- Icon-only header buttons at narrow widths (New page, Help) keep their text as `aria-label`.
 
 ### Live regions (polite unless noted)
 
@@ -269,7 +275,7 @@ The slider changes do **not** announce results every 150 ms; the preview update 
 
 - Whole flow with no mouse: Tab to Choose photo, Enter (native picker) → on S3 Tab to the presets (arrow keys move inside a radio group), sliders (Left/Right or Up/Down by 1, Home/End to min/max, PageUp/PageDown by 2) → Save page, Enter → type the name, Enter → toast Open (Tab) → card → Enter → Print → Enter.
 - Esc closes the sheet, the camera, the print sheet and the alerts. Enter activates the primary button in a sheet.
-- Toasts: focus on a toast pauses its timer; Undo is reachable by Tab and also with a keyboard shortcut Ctrl or Cmd + Z right after a delete (shortcut announced in the toast's accessible description).
+- Toasts: hover or focus on a toast pauses its timer; one toast at a time (queued); Undo is reachable by Tab and also with a keyboard shortcut Ctrl or Cmd + Z right after a delete (shortcut announced in the toast's accessible description).
 - Drag-drop always has a button equivalent (Choose photo).
 
 ### Preferences
@@ -283,7 +289,7 @@ The slider changes do **not** announce results every 150 ms; the preview update 
 ## 9. Handing over
 
 - **Loom** needs: the copy keys in `docs/design/copy.md`; screens, tab orders and states above; nav in §2; the how-it-works and resources page text in copy §11 and §12 (public/how-it-works.html, public/resources.html).
-- **Sable** needs: components to style: header with status chip, banner (info, warning, error), toast, sheet, alert dialog, capsule button (primary, secondary, destructive), radio chips with a checkmark, sliders with end labels, library card, drop overlay, skeleton, camera shutter; the Print view uses plain black and white only.
+- **Sable** needs: components to style: header with status chip, banner (info, warning, error), toast, sheet, alert dialog, capsule button (primary, secondary, destructive), radio chips with a checkmark, a segmented control (raised-pill selection, no checkmark) for Style, a disclosure button (More options), a docked panel with a pinned footer, a popover menu on S4 header, sliders with end labels and a short readout, icon-only header buttons below 480 px, an external-link icon and a jump-list nav for static pages, solid (non-glass) dialogs and alerts, library card, drop overlay, skeleton, camera shutter; the Print view uses plain black and white only.
 - **Vera** tests: each row of §5; link check of the resources page (several ❓ URLs); one real printer test of thickness 1 vs 2 on A4 and Letter (❓ unverified).
 - **Ledger** (via Atlas): resolved in Wave 2: v1 has no library export (no export-before-reset); single delete is deferred until the 6 s Undo toast expires (Loom implements; Ledger only needs a plain delete call). Originals optional.
 - **Also needed from Sable** (used by these flows, not in the list above): text field (Save name, Rename, with inline error), popover menu (card More actions), progress bar (determinate and indeterminate, static under reduced motion), inline error block (preview, camera, sheet), small callout for hint and tip, inline status line inside sheets, full-window drop overlay.
