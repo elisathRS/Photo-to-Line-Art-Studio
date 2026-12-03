@@ -19,7 +19,9 @@ export const ENGINE_DEFAULTS = Object.freeze({
   loadTimeoutMs: 30000,          // "Loading engine…" → error + Retry after this
   jobTimeoutMs: 30000,           // per job, counted from when the job is sent to the ready worker
   maxSide: 2000,                 // full-quality processing size (long edge, px); hard cap 2000
-  previewMaxSide: 800,           // { preview: true } size, for live slider feedback
+  previewMaxSide: 800,           // { preview: true } size, for live slider feedback. Keep it >= LineArt.ANALYSIS_SIDE
+                                 // (800, line-art.js v4): v4 finds lines at that size and scales them up, so a smaller
+                                 // preview is analysed at a different size and stops matching the saved page (docs/02 §2.4).
   recycleHeapBytes: 512 * 1024 * 1024,   // restart when idle if the Wasm heap grew past this (it never shrinks)
 });
 

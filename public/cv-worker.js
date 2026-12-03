@@ -61,6 +61,16 @@ if (loadError) {
 }
 
 // ---- 3. Image helpers (no DOM: no imread/imshow) ----
+// An OpenCV failure can reach us as a raw number (C++ exception pointer), as line-art.js v4's
+// {name:'OpenCVError', kind:'opencv'}, or as a plain Error carrying OpenCV's own text, e.g.
+// "OpenCV(4.13.0) …: error: (-215:Assertion failed) … in function '…'". Label all three 'opencv'.
+const OPENCV_TEXT = /^OpenCV\(\d|error: \(-\d+:|^OpenCV error -?\d+$/;
+function isOpenCvError(err) {
+  if (typeof err === 'number') return true;
+  if (!err || typeof err !== 'object') return false;
+  return err.kind === 'opencv' || err.name === 'OpenCVError' || OPENCV_TEXT.test(String(err.message || ''));
+}
+
 function tagged(err, kind) {
   const e = err instanceof Error ? err : new Error(errorText(err));
   if (!e.kind) e.kind = kind;
@@ -158,7 +168,7 @@ async function runJob(msg) {
     const settings = Object.assign({}, msg.settings, { maxSide: side });   // pipeline must not resize again
     let out;
     try { out = self.LineArt.process(self.cv, input, settings); }
-    catch (err) { throw tagged(err, typeof err === 'number' ? 'opencv' : 'pipeline'); }
+    catch (err) { throw tagged(err, isOpenCvError(err) ? 'opencv' : 'pipeline'); }
     if (!(out instanceof ImageData)) throw tagged(new Error('LineArt.process did not return ImageData'), 'pipeline');
     const blob = await encodePng(out);
     postMessage({ type: 'done', id, blob, width: out.width, height: out.height, ms: performance.now() - t,

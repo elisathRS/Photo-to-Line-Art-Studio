@@ -204,7 +204,7 @@ Owner: Forge (`wasm-expert`). Contract with the pipeline: [decision 0001](decisi
 2. Photos larger than 4096 px on the long edge are first shrunk by the browser (`createImageBitmap` `resizeQuality:'high'`). This keeps under canvas-area limits (Safari ❓ untested).
 3. `OffscreenCanvas` → `getImageData`, then `cv.resize(..., INTER_AREA)` to long edge ≤ `maxSide` (2000 full, 800 preview, hard cap 2000). Every Mat is deleted in `finally`.
 4. Blobs carry a `sourceKey`. The worker keeps **one** decoded ≤ 2000 px copy (≤ 12 MB), so slider re-runs and previews skip the decode.
-5. `LineArt.process(cv, imageData, {...settings, maxSide})` → `ImageData` → `OffscreenCanvas.convertToBlob({type:'image/png'})`.
+5. `LineArt.process(cv, imageData, {...settings, maxSide})` → `ImageData` → `OffscreenCanvas.convertToBlob({type:'image/png'})`. Since `line-art.js` v4, the pipeline **finds lines at a fixed long edge of `LineArt.ANALYSIS_SIDE` = 800 px** and scales the line map up to the output size, so job cost is almost independent of `maxSide` above 800.
 6. There is no `imread`/`imshow`. Every `process` message gets exactly one reply: `done`, `error` or `skipped`.
 
 ### Message protocol
@@ -216,7 +216,7 @@ Owner: Forge (`wasm-expert`). Contract with the pipeline: [decision 0001](decisi
 | worker → main | `{type:'ready', ms, heapBytes}` |
 | worker → main | `{type:'load-error', message}`: opencv.js or line-art.js failed to load |
 | worker → main | `{type:'done', id, blob, width, height, ms, heapBytes, sourceWidth, sourceHeight}` |
-| worker → main | `{type:'error', id, kind, message}`, with `kind` ∈ `decode`, `input`, `opencv`, `pipeline`, `fatal` |
+| worker → main | `{type:'error', id, kind, message}`, with `kind` ∈ `decode`, `input`, `opencv`, `pipeline`, `fatal` (how `opencv` is decided: see "Error kinds" below) |
 | worker → main | `{type:'skipped', id}` / `{type:'stats', id, heapBytes, cachedSource}` |
 | worker → main | `{type:'fatal', message}`: Emscripten `abort()` via `cv.onAbort` (❓ not triggered in tests) |
 
@@ -239,6 +239,8 @@ engine.dispose();                 // terminate for good
 - **Stale dropping:** `supersede` defaults to `true`. A new job makes every older pending supersede-job reject at once with `StaleResultError`, and the worker skips those jobs if they haven't started. A job that is already running finishes, but its result is ignored. Use `supersede:false` for jobs that must all complete (batch, save). Debouncing (~250 ms) is the UI's job.
 - **Timeouts:** `jobTimeoutMs` counts from when the job is posted to a **ready** worker, so the time spent downloading opencv.js does not count. On timeout the engine removes the job first, rejects it with `TimeoutError 'Processing timed out'`, then restarts (the tested order from §2.3).
 - **Recycling:** after any `error` except `decode`/`input`, or when the heap passes `recycleHeapBytes`, the engine restarts the worker as soon as it is idle (status `loading` with reason `error`/`heap`). A worker `error`/`messageerror` event after ready counts as a crash: pending jobs reject with kind `crash`, and the engine respawns.
+- **Preview must match the page (dependency on `line-art.js`):** keep `previewMaxSide` (default 800) **≥ `LineArt.ANALYSIS_SIDE`** (800 in v4). At or above that size the preview and the saved 2000 px page are analysed at the same 800 px, so they show the same lines. Below it, the preview is analysed at a smaller size and stops matching the page. If Iris changes `ANALYSIS_SIDE`, Forge must raise `previewMaxSide` with it (comment at `engine.js` `ENGINE_DEFAULTS.previewMaxSide`).
+- **Error kinds:** the worker labels a pipeline failure `opencv` if it is a raw numeric OpenCV exception, has `kind:'opencv'` or `name:'OpenCVError'` (what `line-art.js` v4 throws), or its message carries OpenCV's own text (`OpenCV(4.x) …: error: (-215:…)`). Anything else from the pipeline is `pipeline`. Since v4, `kind:'opencv'` normally comes **from the pipeline itself**; the worker's text check is the fallback, so the label stays right whatever `line-art.js` does. Errors in the worker's own `cv.resize` are always `opencv`.
 - **Load watchdog:** after `loadTimeoutMs` the state becomes `error` (reason `load-timeout`), but the worker is kept, so a slow download can still finish and switch to `ready`.
 
 Status `reason` values: `start`, `cancel`, `restart`, `timeout`, `error`, `heap`, `crash` (with `loading`); `load-error`, `load-timeout`, `crash` (with `error`); `null` for `ready`/`busy`.
@@ -271,6 +273,13 @@ Stub pipeline (a scratch `line-art.js` with the same contract plus test hooks), 
 - `line-art.js` 404 → kind `load`; never-ready worker → `TimeoutError` at 800 ms;
 - **40 × 12 MP jobs (20 cached Blob, 20 transferred bitmaps): heap a flat 128 MiB, live `cv.Mat` count 0 after every job (206 created / 206 deleted).**
 
-Real `public/js/line-art.js` (Iris, SHA-256 `85557e76…316a` at test time), **10/10 pass**: 15 jobs (5 photos × 3 presets) strictly 0/255; 12 MP → 2000 px in 719 ms; heap a flat 128 MiB over 20 × 12 MP jobs.
+Real `public/js/line-art.js` **v4** (Iris, SHA-256 `4696eb3fff48e5f1bd60369c14871f70cad58f0034e380fea708deeea97f9e62`, `ANALYSIS_SIDE` 800), 🧪 2026-12-03, **14/14 pass** (the original 10 plus 4 new):
+- the original 10: ready in 420 ms; 15 jobs (5 photos × 3 presets) complete and strictly 0/255; 12 MP Blob → 2000×1500 in **392 ms** (v1 pipeline: 719 ms); preview 800×600 in 167 ms (cached decode); `ImageBitmap` transfer and `ImageData` input; main-thread worst timer gap 13 ms; heap a flat **128 MiB over 20 × 12 MP jobs**;
+- new: 1600×1200 full job, 5 warm runs 153–168 ms, **median 163 ms** (Iris measured about 170 ms);
+- new: a real OpenCV assertion (`adaptiveThreshold` with an even blockSize, injected by a scratch wrapper around the real `cv-worker.js`) thrown as a number inside v4 → `EngineError` kind `opencv` with the readable `OpenCV(4.13.0) … (-215:Assertion failed) blockSize % 2 == 1 …` message;
+- new: the same failure rethrown as a plain `Error` with only OpenCV's text → kind `opencv` from the worker's text check. **Negative control:** with the old `typeof err === 'number'` rule this check fails (kind `pipeline`, 13/14);
+- new: after both faults the engine recycles and the next real job succeeds.
+
+Timings are headless Chromium in this container and are relative only. The first 512 px job (267 ms) includes warm-up.
 
 Not tested: Firefox, Safari, real devices, a real `abort()`, the behaviour at the 1 GiB cap (❓). The production code is **not** extracted by `run-tests.sh`; it needs its own app test in `tests/` (Vera).
