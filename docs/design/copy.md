@@ -28,8 +28,29 @@ Kinds: toast = auto-dismiss, `aria-live="polite"`; banner = non-blocking, stays 
 | `nav.more` | More |
 | `nav.dismiss` | Dismiss (icon button on info banners; accessible name "Dismiss") |
 | `nav.onThisPage` | On this page (jump list heading on How it works and Resources) |
+| `nav.newTab` | Visually hidden suffix on Help links that open in a new tab (only while Adjust is open): " (opens in a new tab)" |
+| `nav.otherSite` | Visually hidden suffix on external links on the static pages: " (opens another site)" |
+| `nav.aboutLinks` | About (accessible name of the footer `nav` on the app and on both static pages) |
 
-Below 480 px, `nav.newPage` and `nav.help` are icon-only; their text is the `aria-label`. External links on the static pages show `icon-external` (decorative) plus the hidden text " (opens another site)".
+Below 480 px, `nav.newPage` and `nav.help` are icon-only; their text is the `aria-label`. External links on the static pages show `icon-external` (decorative) plus the hidden text `nav.otherSite`.
+
+## 1b. Shared button labels
+
+These labels appear in the "Button" column of the tables below. Loom keeps them in `copy.js` as `button.*`. Use these exact strings.
+
+| Key | Text | Used for |
+|---|---|---|
+| `button.tryAgain` | Try again | Every retry (engine, save, camera busy, reset blocked, download) |
+| `button.resetEngine` | Reset engine | `error.engineFailed`, `error.timeout`, Help |
+| `button.reload` | Reload | `error.dbUpgradeStuck`, `error.versionNewer`, `error.dbOpenFailed`, `error.dbClosed` |
+| `button.manageStorage` | Manage storage | `error.storageFull`, `storage.nearlyFull` |
+| `button.cancel` | Cancel | Every Cancel (dialogs, alerts, reading, working) |
+| `button.save` | Save | Save and Rename dialogs (the page-level action is `adjust.save`, "Save page") |
+| `button.open` | Open | `save.success` toast action |
+| `button.undo` | Undo | `delete.undo` toast action |
+| `button.details` | Details | Disclosure under an error that holds the technical text |
+
+Rule: a button that retries is always "Try again", never "Retry" or "OK".
 
 ## 2. Library and first run
 
@@ -66,6 +87,7 @@ Card menu items: `page.open` Open, `page.rename` Rename, `page.download` Downloa
 | `camera.chooseInstead` | link-button, shown once under the live view | Choose photo instead | none |
 | `camera.ready` | live announcement | Camera ready | none |
 | `camera.captured` | live announcement | Photo taken | none |
+| `camera.videoLabel` | `aria-label` of the video | Live camera view | none |
 
 ## 4. Adjust screen
 
@@ -124,6 +146,9 @@ Preset buttons set the sliders and style. A preset chip is selected only while D
 | `save.namePlaceholder` | field hint | Untitled page | none |
 | `save.success` | toast (6 s, it has an action) | Saved to your library | Open |
 | `save.firstPersist` | toast (first save only, if browser grants it; queued, shows after `save.success` ends; 4 s) | Your library is now kept safe on this device. | none |
+| `save.newCopy` | caption in the Save dialog, only when Adjust was opened from a saved page (v1 saves a new page and keeps the old one) | This saves a new page. The first page stays in your library. | none |
+| `work.drawingLabel` | accessible name of the progress bar (no visible text) | Drawing your page | none |
+| `page.untitled` | fallback title in the print footer and anywhere a name is empty (same words as `save.namePlaceholder`) | Untitled page | none |
 
 Notes: "Getting the drawing engine ready" is shown as a small status chip; the picker and library stay usable. Under 1 s the "Drawing your page…" indicator is not shown. `engine.loadingSlow` replaces `engine.loading` after 8 s with a determinate bar if the browser reports download size, otherwise indeterminate.
 
@@ -138,8 +163,10 @@ Notes: "Getting the drawing engine ready" is shown as a small status chip; the p
 | `page.downloadStarted` | toast (`{title}` cut to about 30 characters with an ellipsis) | Downloading {title}.png | none |
 | `delete.undo` | toast | Page deleted | Undo |
 | `delete.undone` | live announcement | Page restored | none |
+| `delete.undoShortcut` | visually hidden description of the delete toast (`aria-describedby`) | To undo from the keyboard, press Ctrl+Z (Cmd+Z on a Mac). | none |
+| `page.notFound` | toast, when a link or old tab points at a page that is gone | That page isn't in your library any more. | none |
 
-Single delete never uses an alert. The toast stays 6 s; keyboard focus on it pauses the timer.
+Single delete never uses an alert. The toast stays 6 s; keyboard focus on it pauses the timer. Announce the deletion once: the toast region does it, so no second `announce()` call with the same words.
 
 ## 7. Print
 
@@ -164,7 +191,7 @@ Single delete never uses an alert. The toast stays 6 s; keyboard focus on it pau
 
 ## 8. Errors (what happened + the fix)
 
-Each error has one primary button. "Details" is a disclosure under the message for technical text.
+Each error has one primary button. "Details" (`button.details`) is a disclosure under the message for technical text. An error is shown as an inline block or a banner, never only as a toast: a toast lasts 4 s and may be missed. Use the key that matches the failed action. Do not reuse `error.saveFailed` for a delete, a rename or a print, and do not reuse `error.unsupportedFile` when the photo was fine.
 
 | Key | Docs/05 | Kind | Text | Button |
 |---|---|---|---|---|
@@ -187,6 +214,13 @@ Each error has one primary button. "Details" is a disclosure under the message f
 | `error.dbOpenFailed` | G/I | banner | Your library couldn't open. Reload the page. | Reload |
 | `error.dbClosed` | I | banner | Your library closed unexpectedly. Reload to reconnect. | Reload |
 | `error.downloadFailed` | n/a | inline | The file couldn't be downloaded. Try again. | Try again |
+| `error.deleteFailed` | n/a | inline (library, or `page-error` on S4) | The page couldn't be deleted. Try again. | Try again |
+| `error.renameFailed` | n/a | inline in the Rename dialog | The new name wasn't saved. Try again. | Try again |
+| `error.printFailed` | n/a | inline | This page couldn't be opened for printing. Try again. | Try again |
+| `error.originalMissing` | n/a | inline on S4 (Adjust from a saved page) | The original photo couldn't be opened. Choose a photo to start a new page. | Choose photo |
+| `error.originalsDeleteFailed` | n/a | inline in Storage | The photos couldn't be deleted. Try again. | Try again |
+| `reset.failed` | F | inline in the Reset alert | App data couldn't be reset. Reload the page and try again. | Try again |
+| `nojs.message` | n/a | `<noscript>` block on `/` | Line-Art Studio needs JavaScript. Turn it on in your browser settings, then reload. | none |
 | `error.importFailed` | n/a | inline | (reserved, NOT used in v1: there is no import) That backup file can't be read. Choose a backup made by Line-Art Studio. | Choose file |
 
 `error.cameraDenied` and `error.cameraNone` appear inside the camera screen with the upload fallback right below; the camera screen never dead-ends.
@@ -294,6 +328,8 @@ Choose Print, pick A4 or Letter, and only the coloring page prints. Lines at thi
 
 Document title: "Resources - Line-Art Studio". Top: link `nav.backToApp`. Each link text is descriptive (no "click here"), each opens in the same tab; external links add the visually hidden text " (opens another site)" and rel="noopener". URL provenance: ✅ = appears in the repo's docs or knowledge notes; ❓ = standard page of the official site, composed from the site's URL pattern and not opened by Wren, so Vera should check them with the link check before release.
 
+The page has 33 links in 9 groups (7, 4, 4, 4, 4, 1, 5, 2, 2). If a link is added or removed, change this sentence and the count in `ux-flows.md` §2.
+
 **h1:** Resources
 **Intro:** The tools and guides this app is built on.
 
@@ -354,7 +390,7 @@ Document title: "Resources - Line-Art Studio". Top: link `nav.backToApp`. Each l
 
 | Where | Text |
 |---|---|
-| Library card image | Coloring page: {title} |
+| Library card image | Empty alt (`alt=""`): the card link already says "Coloring page: {title}, {date}", so a second description would be read twice. The S4 image uses `page.imageAlt`. |
 | Library card link | Coloring page: {title}, {date} |
 | Preview | Preview of your coloring page |
 | Original (compare) | Your original photo |
@@ -364,4 +400,5 @@ Document title: "Resources - Line-Art Studio". Top: link `nav.backToApp`. Each l
 | Progress | Drawing your page |
 | Icon-only buttons | Always carry an `aria-label` equal to the matching label above (Take photo, Close camera, More actions for {title}) |
 | Toast region | `role="status"` (polite); Undo is a real button |
-| Blocking banners | `role="alert"` only for errors the user must act on (error.engineLoad, error.storageFull); other banners use `role="status"` |
+| Blocking banners | `role="alert"` only for errors the user must act on (error.engineLoad, error.engineTimeout, error.dbUpgradeStuck, error.versionNewer, error.dbOpenFailed, error.dbClosed); other banners, including `storage.nearlyFull` (a warning that would otherwise interrupt every start-up), use `role="status"` |
+| Status lines inside dialogs | An error line that appears after an action (`reset.blocked`, `reset.failed`, `error.saveFailed`) uses `role="alert"`. A confirmation line (`help.engineReset`, `storage.originalsDeleted`, `save.inProgress`) is `role="status"` and is also passed to the live region, because a region that goes from hidden to shown is not reliably announced. |

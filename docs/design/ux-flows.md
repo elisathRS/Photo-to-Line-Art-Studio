@@ -24,7 +24,7 @@ Single-page app plus two static pages.
 | S2 | Camera | `/` (overlay view) | Take photo |
 | S3 | Adjust (new page, or editing a saved page) | `/` (view) | Save page |
 | S4 | Page view (one saved page, large) | `/` (view) | Print |
-| S5 | Print dialog (paper options, centred at all widths) | `/` (dialog over S4/S3) | Print |
+| S5 | Print dialog (paper options, centred at all widths) | `/` (dialog over S4, or opened from a library card menu) | Print |
 | S6 | Help (bottom sheet under 900 px, dialog above; includes Reset app data; Storage replaces its content in place) | `/` (sheet) | Done |
 | S7 | How it works | `/how-it-works.html` | Back to Line-Art Studio |
 | S8 | Resources | `/resources.html` | Back to Line-Art Studio |
@@ -45,7 +45,7 @@ S7 and S8 top-left link "Back to Line-Art Studio" --> /
 - Unsaved work: v1 does not keep an unsaved preview across navigation. So from S3 the Help sheet links to S7/S8 open in a **new tab** (`target="_blank"`, `rel="noopener"`, hidden link-text suffix " (opens in a new tab)") and the work stays put. On S1 and S4 they open in the same tab. The footer links are shown on S1 only.
 - S7 and S8 use the same header chrome (wordmark links to `/`) and the same theme tokens as the app.
 - **Header at narrow widths (320 to 479 px):** "New page" (`nav.newPage`) and "Help" (`nav.help`) become icon-only buttons, 44 by 44 px, each with `aria-label` equal to its text (Sable supplies the icons). The engine status chip moves out of the header row into its own row directly under it, full width, so the wordmark never truncates. From 480 px up, both buttons show icon plus text and the chip sits in the header row.
-- **Static pages, jump list:** Resources (S8, about 45 links in 9 groups) opens with a "On this page" jump list (`nav.onThisPage`), a `nav` of in-page links to each h2, right after the intro. How it works (S7) gets the same list. Every external link shows an external-link icon (`icon-external`, decorative, `aria-hidden`) after its text, plus the hidden suffix " (opens another site)".
+- **Static pages, jump list:** Resources (S8, 33 links in 9 groups) opens with a "On this page" jump list (`nav.onThisPage`), a `nav` of in-page links to each h2, right after the intro. How it works (S7) gets the same list. Every external link shows an external-link icon (`icon-external`, decorative, `aria-hidden`) after its text, plus the hidden suffix " (opens another site)".
 
 ## 3. Main flow
 
@@ -60,7 +60,7 @@ S7 and S8 top-left link "Back to Line-Art Studio" --> /
 | 3c | Taps **Use camera** | Camera view (S2) | `input.camera` |
 
 Empty state: the view's `h1` is `library.emptyTitle` (replacing `library.title`, which is the h1 only when the grid shows), then the short body `library.empty`, then two buttons: Choose photo (primary, prominent style) and Use camera (secondary). The drop hint `input.dropZone` sits below and is hidden when `(hover: none)` (phones and tablets can't drag from another window), so touch users never see an instruction they can't follow. The full-window drop overlay still works wherever a drop is possible.
-If the library is not empty the home screen is the grid (§3.7) and a "New page" button in the header does the same as Choose photo; the empty state is not shown.
+If the library is not empty the home screen is the grid (§3.7) and a "New page" button in the header does the same as Choose photo; the empty state is not shown. **The camera must stay reachable once the library has pages** (Wave 4 review: the first build only offered Use camera in the empty state): the row under the "Your pages" heading holds a secondary button Use camera (`input.camera`, hidden when there is no camera API or the page is not a secure context). Header "New page" keeps opening the file picker.
 
 ### 3.2 Choose a photo (file picker and drag-drop)
 
@@ -79,7 +79,7 @@ If the library is not empty the home screen is the grid (§3.7) and a "New page"
 5. No camera: `error.cameraNone`, same fallback. Camera busy: `error.cameraInUse`, button Try again.
 6. Not a secure context (plain http): camera button is hidden and only Choose photo shows (no error).
 
-Keyboard: Space/Enter on the shutter takes the photo; Esc closes S2 and returns focus to Use camera.
+Keyboard: Space/Enter on the shutter takes the photo; Esc closes S2 (when no dialog is open) and returns focus to the Use camera button that opened it, not to the page heading.
 
 ### 3.4 Adjust (S3)
 
@@ -106,7 +106,7 @@ Rules:
 - Presets set detail, thickness and style (values from `LineArt.PRESETS`, Iris). Selecting one updates the sliders at once. **Selection is derived, not stored:** a chip shows as selected exactly while the current (detail, thickness, style) equals that preset's values. So it deselects on the first `input` event that makes any of the three differ (immediately, not after the 150 ms debounce), and it re-selects if the user lands back on the exact values. When nothing matches, no chip is selected; there is no "Custom" chip and no spoken "Custom" value (the key `adjust.presetCustom` is removed). Deselection is silent (no announcement; the user is on the slider). The chip's width must not change when its checkmark appears or goes (reserve the slot), so the row does not jump mid-drag.
 - Library has no filter or sort in v1: newest first, shown as the caption `library.sort`.
 - Default on entry: preset "Portrait" is not assumed; the app opens with the last used settings (from the `settings` store) or the Pet preset on first run, with thickness at least 2 (print tip).
-- Live preview: each change schedules a regeneration after 150 ms of no input (debounce); only the latest request matters; older results are dropped. While a regeneration runs the preview stays visible but dimmed with `work.updating`; the controls stay usable. A regeneration slower than 1 s shows the `work.inProgress` indicator with Cancel.
+- Live preview: each change schedules a regeneration after about 250 ms of no input (debounce; the first build uses 250 ms and I accept it, because the engine, not the delay, sets the speed); only the latest request matters; older results are dropped. While a regeneration runs the preview stays visible but dimmed with `work.updating`; the controls stay usable. A regeneration slower than 1 s shows the `work.inProgress` indicator with Cancel.
 - Hint `adjust.firstHint` shows once next to the Detail slider the first time S3 appears, then never again.
 - Tip `adjust.printTip` shows when thickness is 1.
 - A preview of the original is a before/after toggle, not a slider.
@@ -144,15 +144,16 @@ Cancel at the load stage never cancels the download (nothing to cancel for the u
 - Grid of cards, newest first, each: thumbnail (alt `page.imageAlt`), title, date. A card is a **container** (not itself a link or button). Inside it, one link wraps the thumbnail and title (accessible name `library.cardLabel`) and a **sibling** "More actions" button (`library.cardMenu`) sits in the card corner. Nothing interactive is nested inside another interactive element.
 - Card actions (menu): Open, Rename, Download PNG, Print, Delete. All reachable by keyboard; no hover-only actions (the More button is always visible).
 - Open: S4 shows the page large. **Header:** Back (`nav.backToPage`, leading) and a More menu (`nav.more`, trailing) containing, in order: Rename, Adjust (re-opens S3 with the saved settings if the original was kept; the item is omitted if not), Delete (last, destructive style, undoable). **Docked bottom bar:** Print (primary) and Download PNG. From 900 px up there is no bottom bar: Print and Download PNG sit at the top of the right-hand panel, and Rename, Adjust and Delete stay in the header More menu. There is no second "More" anywhere on S4.
+- Adjust from a saved page: re-opens S3 from the kept original with the saved settings. In v1, Save page creates a **new** page and the old one stays; the Save dialog says so (`save.newCopy`). Start over returns to S4.
 - Rename: centred dialog with a field (`page.renameTitle`); empty name → `page.renameError`; Enter saves; Esc cancels.
 - Download PNG: starts a download named `<title>.png` (illegal file characters replaced); toast `page.downloadStarted`.
 - Delete: card disappears with a short animation, toast `delete.undo` with Undo for 6 s, announced politely. Undo restores the card in its place and announces `delete.undone`. **Decision (Wave 2): deletion is deferred.** The card is hidden at once, but the record is only deleted when the 6 s toast expires or is dismissed. Undo just un-hides it, so nothing has to be rewritten. If the tab is closed or reloaded inside the window, the page is still there next time (forgiving; never half-deleted). A second delete while a toast is showing commits the first one immediately and shows a new toast. Print, Download and opening a hidden page are impossible during the window because it is hidden.
 - Empty after deleting the last page: the empty state returns.
 - Sorting: newest first only in v1 (`library.sort` caption, not a control).
 
-### 3.8 Print (S5, from S3, S4 or a card menu)
+### 3.8 Print (S5, from S4 or a card menu)
 
-Print appears only where a page exists: S4 (always) and the card menu. On S3 it is shown only once a first result exists. When there is no page at all, **Print is not rendered** (it is never a dead dimmed button with a hidden reason). Where a Print button must stay visible for layout reasons it is `aria-disabled` and `print.disabled` is shown as visible text next to it, also linked by `aria-describedby`. Print from S3 prints the current preview even if unsaved.
+**Decision (Wave 4, answers Loom's question c): Print is not on S3.** S3 has one primary action, Save page. The path is Save page, then the Open action on the toast (or Enter on the new card, which already has focus), then Print on S4. Print appears only where a saved page exists: S4 (always) and the card menu. Nothing prints an unsaved preview. When there is no page, **Print is not rendered** (it is never a dead dimmed button with a hidden reason). Where a Print button must stay visible for layout reasons it is `aria-disabled` and `print.disabled` is shown as visible text next to it, also linked by `aria-describedby`.
 
 1. Tap Print opens the print sheet (S5): paper size A4 or Letter (radio, default from locale: Letter if the browser language region is US, CA or MX; else A4), orientation Automatic (default), Portrait, Landscape. Automatic picks from the image aspect ratio (wider than tall is landscape).
 2. If the page's thickness is 1, show `print.thinWarning` inline in the sheet (not blocking).
@@ -199,6 +200,8 @@ For every screen, all rows must exist and be reachable (Vera tests each).
 
 Offline behavior: listen to the `online` and `offline` events; `offline.banner` is non-blocking and announces politely; `offline.back` is announced and the banner closes. Nothing is blocked while offline except loading the engine for the first time.
 
+`storage.nearlyFull` is a warning with an action button and uses `role="status"`, not `alert`: it would otherwise interrupt a screen-reader user at every start-up. Save and the Storage row already say more when it matters.
+
 Banner dismissal: info banners (`info.privateWindow`, `offline.banner`) carry a Dismiss icon button (`nav.dismiss`, 44 px, accessible name "Dismiss") and use `role="status"`. Error banners that need action have their action button and use `role="alert"`; they are not dismissible until fixed. `error.dbBlocked` is short, has no button because it resolves by itself, and uses `role="status"` (not an alert, so it isn't read out assertively at every start-up); `error.dbUpgradeStuck` after 10 s is the one with Reload and `role="alert"`.
 
 Banner stacking: at most one banner at a time, in this priority: DB errors, engine errors, storage full/nearly full, private window, offline. Higher ones replace lower ones; lower ones return when the higher is resolved.
@@ -234,11 +237,12 @@ A "Details" disclosure under each error shows the technical message (not user-bl
 
 ### Focus order (Tab)
 
-- **S1:** Skip to content, wordmark link, New page, Help, then banners (if any; a banner is in DOM before the grid so errors are found early), then Choose photo and Use camera (empty) or the grid cards in order (card link, then its More button), then footer links How it works and Resources.
+- **Header on every view:** Help is the last header button, so it comes after the view's own header buttons and before the content (S3: Start over, Original, Help; S4: Back, More, Help; S2: Close camera, Help). The engine chip's Cancel (only when shown) follows Help.
+- **S1:** Skip to content, wordmark link, New page, Help, then banners (if any; a banner is in DOM before the grid so errors are found early), then Choose photo and Use camera (empty) or Use camera and then the grid cards in order (card link, then its More button), then footer links How it works and Resources.
 - **S1 (under 480 px):** the same order; New page and Help are icon-only, with aria-labels. The status chip row follows the header.
 - **S2:** Close camera (header row above the frame), video (not focusable), Take photo, Choose photo instead. After capture: Retake, Use this photo.
-- **S3:** Start over, Original (compare), Detail, Thickness, More options (phones; opens Preset then Style right after it in the tab order), Save page. At 900 px and wider: Start over, Original, Preset, Style, Detail, Thickness, Save page. The preview image is not focusable. (There is no "Back" on S3.)
-- **S4:** Back, More (menu: Rename, Adjust if shown, Delete), Print, Download PNG (the bottom bar, or the right panel from 900 px; same order at every width).
+- **S3:** Start over, Original (compare), Help (header), Detail, Thickness, More options (phones; opens Preset then Style right after it in the tab order), Save page. At 900 px and wider: Start over, Original, Help, Preset, Style, Detail, Thickness, Save page. The preview image is not focusable. (There is no "Back" on S3.)
+- **S4:** Back, More (menu: Rename, Adjust if shown, Delete), Help (header), Print, Download PNG (the bottom bar, or the right panel from 900 px; same order at every width).
 - **More menu (S4):** `role="menu"` opened by the More button (`aria-haspopup`, `aria-expanded`); items Rename, Adjust (omitted if no original was kept), Delete; arrows move, Esc closes and returns focus to More; Delete is last and destructive-styled, and uses the undo toast, not an alert.
 - **S7 and S8:** Skip link, Back to Line-Art Studio, "On this page" jump list, content, footer links.
 - **Sheets and alerts:** focus moves to the sheet heading (or the Cancel button for the reset alert); Tab is trapped inside; Esc closes; focus returns to the control that opened it. Only one sheet at a time.
@@ -273,9 +277,9 @@ The slider changes do **not** announce results every 150 ms; the preview update 
 
 ### Keyboard paths
 
-- Whole flow with no mouse: Tab to Choose photo, Enter (native picker) → on S3 Tab to the presets (arrow keys move inside a radio group), sliders (Left/Right or Up/Down by 1, Home/End to min/max, PageUp/PageDown by 2) → Save page, Enter → type the name, Enter → toast Open (Tab) → card → Enter → Print → Enter.
+- Whole flow with no mouse: Tab to Choose photo, Enter (native picker) → on S3 Tab to the presets (arrow keys move inside a radio group), sliders (Left/Right or Up/Down by 1, Home/End to min/max; the browser's native keys, nothing custom) → Save page, Enter → type the name, Enter → toast Open (Tab) → card → Enter → Print → Enter.
 - Esc closes the sheet, the camera, the print sheet and the alerts. Enter activates the primary button in a sheet.
-- Toasts: hover or focus on a toast pauses its timer; one toast at a time (queued); Undo is reachable by Tab and also with a keyboard shortcut Ctrl or Cmd + Z right after a delete (shortcut announced in the toast's accessible description).
+- Toasts: hover or focus on a toast pauses its timer; one toast at a time (queued); Undo is reachable by Tab and also with a keyboard shortcut Ctrl or Cmd + Z right after a delete. The toast carries a visually hidden description, `delete.undoShortcut`, linked with `aria-describedby`, so a screen-reader user hears the shortcut. Because the toast sits last in the page, Tab alone may not reach it inside 6 s on a long grid; the shortcut is the reliable keyboard path, so it must work (Wave 4 review found it did not).
 - Drag-drop always has a button equivalent (Choose photo).
 
 ### Preferences
