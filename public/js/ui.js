@@ -60,8 +60,13 @@ function cssMs(name, fallback) {
  */
 export function toast(text, opts = {}) {
   const item = { text, opts, ctx: null };
-  toastQueue.push(item);
-  if (!currentToast) showNextToast();
+  if (opts.urgent) {                       // e.g. Undo: must not wait behind another toast
+    toastQueue.unshift(item);
+    if (currentToast) endToast(currentToast, 'replaced'); else showNextToast();
+  } else {
+    toastQueue.push(item);
+    if (!currentToast) showNextToast();
+  }
   /** cancel(): drop it from the queue, or end it now if it is showing (onEnd gets 'replaced'). */
   return {
     cancel() {

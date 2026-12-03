@@ -151,7 +151,9 @@ function setChip(text, { spinning = true, cancel = false } = {}) {
   clearTimeout(readyChipTimer);
   el.chip.classList.remove('is-gone');
   el.chipText.textContent = text;
-  el.chipSpinner.hidden = !spinning;
+  el.chipSpinner.hidden = false;
+  el.chipSpinner.firstElementChild.setAttribute('href', `/icons/icons.svg#icon-${spinning ? 'spinner' : 'check'}`);
+  el.chipSpinner.classList.toggle('icon-spin', spinning);
   el.chipCancel.hidden = !cancel;
 }
 function hideChip() { el.chip.classList.add('is-gone'); }
@@ -307,9 +309,13 @@ function buildCard(p) {
     menuItem('print', t('page.print')), menuItem('delete', t('page.delete'), true));
   const btn = h('button', { type: 'button', class: 'btn btn-plain btn-icon', 'aria-label': t('library.cardMenu', { title: p.name }), 'data-testid': 'card-menu-button' }, icon('more'));
   const li = h('li', { class: 'card', 'data-testid': 'library-card', 'data-id': p.id, 'data-name': p.name },
-    h('a', { class: 'card-link', href: `#page/${p.id}`, 'aria-label': t('library.cardLabel', { title: p.name, date }), 'data-testid': 'card-open' },
-      h('div', { class: 'thumb-wrap' }, h('img', { class: 'thumb', src: url, alt: t('page.imageAlt', { title: p.name }), loading: 'lazy', decoding: 'async' })),
-      h('div', { class: 'card-meta' }, h('span', { class: 'card-title', text: p.name, 'data-testid': 'card-title' }), h('span', { class: 'card-date', text: date }))),
+    h('a', { class: 'card-link', href: `#page/${p.id}`, 'data-testid': 'card-open' },
+      h('div', { class: 'thumb-wrap' }, h('img', { class: 'thumb', src: url, alt: '', loading: 'lazy', decoding: 'async' })),
+      h('div', { class: 'card-meta' },
+        h('span', { class: 'sr-only', text: 'Coloring page: ' }),
+        h('span', { class: 'card-title', text: p.name, 'data-testid': 'card-title' }),
+        h('span', { class: 'sr-only', text: ', ' }),
+        h('span', { class: 'card-date', text: date }))),
     h('div', { class: 'menu-wrap card-more' }, btn, menu));
   attachMenu(btn, menu);
   return li;
@@ -683,6 +689,7 @@ function dropResult() {
 
 function syncPreviewImages() {
   const showOrig = state.compare || !state.result;
+  el.previewFrame.classList.toggle('is-original', showOrig);   // paper softening never applies to the original photo
   el.origImg.hidden = !showOrig;
   el.prevImg.hidden = showOrig;
 }
@@ -1074,7 +1081,7 @@ function startDelete(id) {
     setTimeout(() => { const f = el.libList.querySelector(next ? `.card[data-id="${CSS.escape(next.dataset.id)}"] .card-link` : 'x') || (el.libEmpty.hidden ? $('#lib-title') : $('#lib-empty-title')); f && f.focus({ preventScroll: true }); }, 240);
   }
   pd.toast = toast(t('delete.undo'), {
-    action: t('button.undo'),
+    action: t('button.undo'), urgent: true,
     onAction: () => undoDelete(pd),
     onEnd: (reason) => { if (reason !== 'action') commitDelete(pd); },
   });
