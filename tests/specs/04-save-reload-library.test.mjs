@@ -1,6 +1,7 @@
 // Save -> reload -> library persists. MODULE LEVEL (db.js in a blank page; ported from Ledger's scratch tests + new checks).
 // UI-level steps stay pending until Loom's markup exists. Fresh context per test (isolated IndexedDB).
-import { run, check, todo, newPage, appHas, BASE_URL, skip } from '../lib/harness.mjs';
+import { run, check, newPage, appHas, BASE_URL, skip, chromium } from '../lib/harness.mjs';
+import { TID, ready, loadPhoto, setSlider, savePage, watchCsp, copy, FAKE_CAM_ARGS } from '../lib/ui.mjs';
 import { dbPage, reimport, MK_PNG } from '../lib/dbpage.mjs';
 
 await run(async (browser) => {
@@ -124,11 +125,116 @@ await run(async (browser) => {
   } catch (e) { check('quota test', false, 'cdp failed: ' + e.message); }
   await qctx.close(); await ctx.close();
 
-  // ---- UI level: pending Loom's markup
-  if (!appHas('index.html', 'js/app.js')) {
-    skip('UI: generate + save page, library shows it after reload', 'public/index.html and js/app.js do not exist yet (Loom)');
-  } else {
-    todo('generate + save a page', ['choose sample', 'generate', 'click Save', 'toast shown']);
-    todo('page still in library after reload', ['page.reload()', 'library shows 1 page', 'open it: image + settings restored']);
+  // ---- UI level: choose -> adjust -> save -> reload -> library -> open -> print; rename / delete+undo; camera (fake device)
+  if (!appHas('index.html', 'js/app.js')) return skip('UI: save + library', 'public/index.html and js/app.js do not exist yet');
+  const cards = (page) => page.locator(TID('library-card'));
+  {
+    const { context, page } = await newPage(browser);
+    const hits = await watchCsp(page, context);
+    await page.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });   // stub: headless print would block
+    await page.goto(BASE_URL + '/'); await ready(page);
+    check('empty library: choose-photo + use-camera shown, use-camera-lib hidden', await page.locator(TID('choose-photo')).isVisible() && await page.locator(TID('use-camera')).isVisible() && !(await page.locator(TID('use-camera-lib')).isVisible()));
+    await loadPhoto(page);
+    await setSlider(page, 'detail-slider', 8);
+    await savePage(page, 'Cat page');
+    check('save: toast says "Saved to your library" (copy.js)', (await page.locator(TID('toast')).first().innerText()).includes(await copy(page, 'save.success')));
+    check('save: library has 1 card named "Cat page" (data-name)', (await cards(page).count()) === 1 && (await cards(page).first().getAttribute('data-name')) === 'Cat page');
+    check('save: dialog closed and view is library', !(await page.locator(TID('save-dialog')).evaluate((d) => d.open)) && (await page.evaluate(() => document.body.dataset.view)) === 'library');
+    const id = await cards(page).first().getAttribute('data-id');
+    await page.reload(); await page.waitForSelector(TID('library-card'));
+    check('reload: library persists (1 card, same id and name)', (await cards(page).count()) === 1 && (await cards(page).first().getAttribute('data-id')) === id && (await cards(page).first().getAttribute('data-name')) === 'Cat page');
+    check('reload: card thumbnail decodes', await page.evaluate(async () => { const i = document.querySelector('[data-testid=library-card] img'); if (!i) return false; try { await i.decode(); } catch { return false; } return i.naturalWidth > 0; }));
+    await ready(page);
+    // open
+    await page.click(TID('card-open'));
+    await page.waitForSelector(TID('page-image') + ':not([hidden])', { timeout: 15000 });
+    check('open: page-title is the saved name', (await page.locator(TID('page-title')).innerText()) === 'Cat page');
+    const dims = await page.evaluate(async () => { const i = document.querySelector('#page-img'); await i.decode(); return [i.naturalWidth, i.naturalHeight]; });
+    check('open: page-image shows the saved 1600x1200 line art', dims.join('x') === '1600x1200', dims.join('x'));
+    // print: stubbed window.print, html.is-printing, page.pdf. Paper and orientation are chosen explicitly (the default paper follows the locale: en-US -> Letter).
+    const printOnce = async (paperId, orientId, n) => {
+      await page.click(TID('print'));
+      await page.waitForSelector(TID('print-dialog'), { state: 'visible' });
+      await page.locator(TID(paperId)).check({ force: true });
+      if (orientId) await page.locator(TID(orientId)).check({ force: true });
+      await page.click(TID('print-go'));
+      await page.waitForFunction((k) => window.__printed === k, n);
+      const printing = await page.evaluate(() => document.documentElement.classList.contains('is-printing'));
+      const txt = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+      const pages = (txt.match(/\/Type\s*\/Page[^s]/g) || []).length;
+      const mb = (txt.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/) || []).slice(1).map(Number);
+      await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+      const cleaned = await page.evaluate(() => !document.documentElement.classList.contains('is-printing') && ![...document.documentElement.classList].some((c) => c.startsWith('print-')));
+      return { printing, pages, mb, cleaned };
+    };
+    const near = (mb, w, h) => Math.abs(mb[0] - w) < 3 && Math.abs(mb[1] - h) < 3;
+    const pa = await printOnce('paper-a4', 'orient-auto', 1);
+    check('print A4 auto: window.print called, html.is-printing set', pa.printing);
+    check('print A4 auto (1600x1200 photo): page.pdf() is ONE page, A4 landscape 842x595 pt', pa.pages === 1 && near(pa.mb, 842, 595), `pages=${pa.pages} mediabox=${pa.mb}`);
+    check('print: afterprint removes html.is-printing and print-* classes', pa.cleaned);
+    const pl = await printOnce('paper-letter', 'orient-portrait', 2);
+    check('print Letter portrait: page.pdf() is ONE page, 612x792 pt', pl.pages === 1 && near(pl.mb, 612, 792), `pages=${pl.pages} mediabox=${pl.mb}`);
+    // download
+    const dl = page.waitForEvent('download'); await page.click(TID('download'));
+    const d = await dl; check('download: PNG file offered', /\.png$/i.test(d.suggestedFilename()), d.suggestedFilename());
+    // Adjust from page view restores the saved settings
+    await page.click(TID('page-more')); await page.click(TID('page-menu-adjust'));
+    await page.waitForSelector(TID('preview-image') + ':not([hidden])', { timeout: 30000 });
+    const restored = await page.evaluate(() => [document.querySelector('#detail').value, document.querySelector('#thickness').value, document.querySelector('input[name=style]:checked')?.value]);
+    check('open -> Adjust restores the saved settings (detail 8)', restored[0] === '8', JSON.stringify(restored));
+    await page.goto(BASE_URL + '/'); await page.waitForSelector(TID('library-card'));
+    // rename through the card menu
+    await page.click(TID('card-menu-button')); await page.click(TID('menu-rename'));
+    await page.fill(TID('rename-name'), 'Kitty'); await page.click(TID('rename-confirm'));
+    await page.waitForFunction(() => document.querySelector('[data-testid=library-card]')?.dataset.name === 'Kitty');
+    await page.reload(); await page.waitForSelector(TID('library-card'));
+    check('rename: new name persists after reload', (await cards(page).first().getAttribute('data-name')) === 'Kitty');
+    // delete + undo (toast-action), then delete for good
+    await page.click(TID('card-menu-button')); await page.click(TID('menu-delete'));
+    await page.waitForSelector(TID('toast-action'));
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=library-card]').length === 0, null, { timeout: 3000 }).catch(() => {});
+    check('delete: card hidden within 3 s, Undo offered', (await cards(page).count()) === 0 && (await page.locator(TID('toast-action')).isVisible()), 'cards=' + await cards(page).count());
+    await page.click(TID('toast-action'));
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=library-card]').length === 1);
+    await page.reload(); await page.waitForSelector(TID('library-card'));
+    check('delete + Undo: page is back and still there after reload', (await cards(page).count()) === 1);
+    await page.click(TID('card-menu-button')); await page.click(TID('menu-delete'));
+    await page.waitForTimeout(7500);                   // the undo window (6 s with an action) closes: the delete commits
+    await page.reload(); await page.waitForSelector(TID('library-list'), { state: 'attached' }); await page.waitForTimeout(800);
+    check('delete (no Undo): gone after reload, empty state back', (await cards(page).count()) === 0 && await page.locator(TID('choose-photo')).isVisible());
+    check('UI flow: zero CSP violations / console errors', hits.length === 0, hits.join(' | ').slice(0, 300) || 'none');
+    await context.close();
+  }
+  // camera with Chromium's fake device (--use-fake-device-for-media-stream), own browser launch with the flags
+  {
+    const cb = await chromium.launch({ args: FAKE_CAM_ARGS });
+    try {
+      const context = await cb.newContext({ permissions: ['camera'] }); const page = await context.newPage();
+      const hits = await watchCsp(page, context);
+      await page.goto(BASE_URL + '/'); await ready(page);
+      await page.click(TID('use-camera'));
+      await page.waitForSelector(TID('shutter'), { state: 'visible', timeout: 15000 });
+      const vid = await page.evaluate(async () => { const v = document.querySelector('#camera-video'); await new Promise((r) => (v.readyState >= 2 ? r() : v.addEventListener('loadeddata', r, { once: true }))); return [v.videoWidth, v.videoHeight, !!v.srcObject]; });
+      check('camera: fake device stream shown (video has a MediaStream and dimensions)', vid[2] && vid[0] > 0 && vid[1] > 0, vid.join(','));
+      await page.click(TID('close-camera'));
+      await page.waitForFunction(() => document.body.dataset.view === 'library');
+      check('camera: close-camera returns to the library and stops the tracks', await page.evaluate(() => { const v = document.querySelector('#camera-video'); return !v.srcObject || v.srcObject.getTracks().every((t) => t.readyState === 'ended'); }));
+      await page.click(TID('use-camera'));
+      await page.waitForSelector(TID('shutter'), { state: 'visible' });
+      await page.click(TID('shutter'));
+      await page.waitForSelector(TID('use-photo'), { state: 'visible' });
+      await page.click(TID('use-photo'));
+      await page.waitForSelector(TID('preview-image') + ':not([hidden])', { timeout: 60000 });
+      const { settle } = await import('../lib/ui.mjs'); await settle(page);
+      await savePage(page, 'Webcam page');
+      await page.reload(); await page.waitForSelector(TID('library-card'));
+      check('camera: captured page saved and still in the library after reload', (await cards(page).first().getAttribute('data-name')) === 'Webcam page');
+      check('camera: use-camera-lib visible once the library has pages', await page.locator(TID('use-camera-lib')).isVisible());
+      await page.click(TID('use-camera-lib'));
+      await page.waitForSelector(TID('shutter'), { state: 'visible', timeout: 15000 });
+      check('camera: use-camera-lib opens the camera', (await page.evaluate(() => document.body.dataset.view)) === 'camera');
+      check('camera flow: zero CSP violations / console errors', hits.length === 0, hits.join(' | ').slice(0, 300) || 'none');
+      await context.close();
+    } finally { await cb.close(); }
   }
 });

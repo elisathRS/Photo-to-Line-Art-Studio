@@ -1,6 +1,7 @@
 // Blocked upgrade / versionchange / VersionError (docs/03 §3.3, docs/05 F/G). MODULE LEVEL (ported from Ledger's scratch tests + new checks).
 // Two pages in one context = two tabs. UI banner steps stay pending for Loom.
-import { run, check, todo, skip, appHas, BASE_URL } from '../lib/harness.mjs';
+import { run, check, skip, appHas, BASE_URL, newPage } from '../lib/harness.mjs';
+import { TID, copy, watchCsp } from '../lib/ui.mjs';
 import { dbPage, reimport, DB_SRC } from '../lib/dbpage.mjs';
 
 const V2_SRC = DB_SRC.replace('DB_VERSION = 1;', 'DB_VERSION = 2;').replace('  1(db /*, tx */) {', '  2(db, tx) { tx.objectStore("pages").createIndex("name", "name"); },\n  1(db /*, tx */) {');
@@ -63,6 +64,55 @@ await run(async (browser) => {
   // 5. unexpected close event path is wired (browser-initiated close can't be forced portably: report honestly)
   skip('db.onclose (storage cleared / forced close) emits "close"', 'cannot force a browser-initiated close in headless Chromium; code path reviewed only (db.js:137)');
 
-  if (!appHas('index.html', 'js/app.js')) skip('UI: reload banner on versionchange, "Close other tabs" on blocked, "Reload to get the latest version" on VersionError', 'public/index.html and js/app.js do not exist yet (Loom)');
-  else todo('UI banners for versionchange / blocked / VersionError', ['tab A open', 'tab B raw open v2', 'assert banner text in tab A']);
+  // ---------------- UI banners (the real app; banner-region / banner-db, texts read from copy.js) ----------------
+  if (!appHas('index.html', 'js/app.js')) return skip('UI banners', 'public/index.html and js/app.js missing');
+  const banner = (page) => page.locator(TID('banner-region'));
+  const rawOpen = (page, ver) => page.evaluate((ver) => new Promise((res, rej) => { const q = indexedDB.open('line-art-studio', ver); q.onupgradeneeded = () => { if (ver > 1) q.result.createObjectStore('extra_' + ver); else q.result.createObjectStore('pages', { keyPath: 'id' }); }; q.onsuccess = () => { window.__raw = q.result; res(q.result.version); }; q.onerror = () => rej(q.error.name); }), ver);
+  // A. versionchange: tab A (the app) is open; tab B upgrades the DB to v2 -> A shows the reload banner (role=alert) with a Reload action
+  {
+    const { context, page: a } = await newPage(browser); const hits = await watchCsp(a, context);
+    await a.goto(BASE_URL + '/'); await a.waitForSelector(TID('library-loading'), { state: 'hidden' });
+    check('A: no banner while the library is healthy', (await banner(a).innerText()).trim() === '');
+    const b = await context.newPage(); await b.goto(BASE_URL + '/how-it-works.html');
+    check('A: tab B upgrades to v2 without being blocked (tab A closed its connection)', (await rawOpen(b, 2)) === 2);
+    await a.waitForSelector(TID('banner-db'), { timeout: 8000 });
+    const want = await copy(a, 'error.versionNewer');
+    const info = await a.evaluate(() => { const n = document.querySelector('[data-testid=banner-db]'); return { text: n.querySelector('.banner-text').textContent, role: n.getAttribute('role'), action: n.querySelector('button')?.textContent }; });
+    check('A: versionchange banner text = error.versionNewer, role=alert, action "Reload"', info.text === want && info.role === 'alert' && info.action === await copy(a, 'button.reload'), JSON.stringify(info));
+    check('A: banner-region is not hidden / empty (visible to the user)', await banner(a).isVisible());
+    check('A: versionchange banner flow has no CSP violations / console errors (the app logs library errors with console.warn)', hits.length === 0, hits.join(' | ').slice(0, 200) || 'none');
+    await context.close();
+  }
+  // B. VersionError on first open: disk is v99, code is v1 -> same banner, no downgrade
+  {
+    const { context, page: a } = await newPage(browser);
+    const b = await context.newPage(); await b.goto(BASE_URL + '/how-it-works.html'); await rawOpen(b, 99); await b.evaluate(() => window.__raw.close());
+    await a.goto(BASE_URL + '/'); await a.waitForSelector(TID('banner-db'), { timeout: 15000 });
+    const text = await a.locator(TID('banner-db')).locator('.banner-text').innerText();
+    check('B: disk v99 > code v1: banner = error.versionNewer (never downgrades)', text === await copy(a, 'error.versionNewer'), text);
+    const v = await b.evaluate(() => new Promise((r) => { const q = indexedDB.open('line-art-studio'); q.onsuccess = () => { const x = q.result.version; q.result.close(); r(x); }; }));
+    check('B: disk version still 99', v === 99, v);
+    await context.close();
+  }
+  // C. blocked upgrade: an old tab holds a v1 connection that never closes; this tab's code is v2 (db.js served as V2) -> blocked banner, then "stuck" alert after ~10 s, then recovers when released
+  {
+    const { context, page: old } = await newPage(browser);
+    await old.goto(BASE_URL + '/how-it-works.html'); await rawOpen(old, 1);
+    const a = await context.newPage();
+    await a.route(BASE_URL + '/js/db.js', (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'cache-control': 'no-store' }, body: V2_SRC }));
+    await a.goto(BASE_URL + '/');
+    await a.waitForSelector(TID('banner-db'), { timeout: 10000 });
+    const w1 = await a.evaluate(() => { const n = document.querySelector('[data-testid=banner-db]'); return { text: n.querySelector('.banner-text').textContent, role: n.getAttribute('role'), buttons: n.querySelectorAll('button').length }; });
+    check('C: blocked upgrade banner = error.dbBlocked, role=status ("Close other tabs")', w1.text === await copy(a, 'error.dbBlocked') && w1.role === 'status', JSON.stringify(w1));
+    await a.waitForFunction((txt) => document.querySelector('[data-testid=banner-db] .banner-text')?.textContent === txt, await copy(a, 'error.dbUpgradeStuck'), { timeout: 20000 });
+    const w2 = await a.evaluate(() => { const n = document.querySelector('[data-testid=banner-db]'); return { role: n.getAttribute('role'), action: n.querySelector('button')?.textContent }; });
+    check('C: still blocked after the timeout: banner = error.dbUpgradeStuck, role=alert, Reload action (no endless spinner)', w2.role === 'alert' && w2.action === await copy(a, 'button.reload'), JSON.stringify(w2));
+    // the app's banner turns to 'stuck' at 10 s; db.js gives up at 15 s (blockedTimeoutMs). After that the skeleton must be gone.
+    const gone = await a.waitForSelector(TID('library-loading'), { state: 'hidden', timeout: 10000 }).then(() => true, () => false);
+    check('C: library loading skeleton is gone once db.js gives up (<= 15 s; not spinning forever)', gone);
+    await old.evaluate(() => window.__raw.close());
+    await a.waitForFunction(() => !document.querySelector('[data-testid=banner-db]'), null, { timeout: 15000 });
+    check('C: old tab closes -> banner clears by itself and the library opens at v2', await a.evaluate(() => new Promise((r) => { const q = indexedDB.open('line-art-studio'); q.onsuccess = () => { const v = q.result.version; q.result.close(); r(v); }; })) === 2 && await a.locator(TID('choose-photo')).isVisible());
+    await context.close();
+  }
 });

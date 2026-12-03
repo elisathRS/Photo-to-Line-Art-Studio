@@ -4,7 +4,8 @@
 // UI-level steps (generate through the app, sweeps through the sliders) stay as todo() until Loom's UI exists.
 import fs from 'node:fs';
 import path from 'node:path';
-import { run, check, todo, skip, appHas, BASE_URL, newPage, FIXTURES, RESULTS_DIR } from '../lib/harness.mjs';
+import { run, check, skip, appHas, BASE_URL, newPage, FIXTURES, RESULTS_DIR } from '../lib/harness.mjs';
+import { TID, ready, loadPhoto, setSlider, setRadio, previewStats, settle, openMore } from '../lib/ui.mjs';
 
 const WORKER_SRC = `
 importScripts(%BASE%+'/vendor/opencv-4.13.0/opencv.js', %BASE%+'/js/line-art.js');
@@ -79,6 +80,65 @@ await run(async (browser) => {
   fs.writeFileSync(path.join(RESULTS_DIR, 'ink-03.json'), JSON.stringify(table, null, 1));
   console.log('contact sheet: tests/results/contact-sheet-03.png (human judgement, not a test)');
   console.log('ink table: ' + JSON.stringify(table.map((t) => `${t.sample}/${t.preset}=${t.inkPct}%`)));
-  todo('UI: generate each sample through the app, output binary', ['choose file → Generate → read result PNG → inkStats().nonBinary === 0']);
-  todo('UI: monotonic sweeps through sliders', ['detail 1..10 and thickness 1..5 per sample and style']);
+  // ---------------- UI level (through the real app) ----------------
+  if (!appHas('index.html', 'js/app.js')) return skip('UI sweeps', 'app files missing');
+  const uiTable = [];
+  // (a) the app's PRESETS equal LineArt.PRESETS (compared through the preset radios and the controls they set)
+  {
+    const { page } = await newPage(browser);
+    await page.goto(BASE_URL + '/'); await ready(page);
+    await loadPhoto(page, FIXTURES.pet);
+    await page.addScriptTag({ url: '/js/line-art.js' });          // classic script, same origin: defines window.LineArt
+    const want = await page.evaluate(() => JSON.parse(JSON.stringify(window.LineArt.PRESETS)));
+    const got = {};
+    await openMore(page);
+    for (const name of Object.keys(want)) {
+      await page.locator(TID('preset-' + name)).check({ force: true });
+      await page.waitForTimeout(100);
+      got[name] = await page.evaluate(() => ({ detail: Number(document.querySelector('#detail').value), thickness: Number(document.querySelector('#thickness').value), style: document.querySelector('input[name=style]:checked')?.value ?? null }));
+      await settle(page);
+    }
+    check('app PRESETS (preset-* radios -> sliders + style) match LineArt.PRESETS for pet/portrait/landscape', JSON.stringify(got) === JSON.stringify(want), 'app=' + JSON.stringify(got) + ' lineart=' + JSON.stringify(want));
+    check('preset-* radios exist for every LineArt preset', Object.keys(want).length === 3 && Object.keys(got).length === 3);
+    await page.close();
+  }
+  // (b) generate each sample x each preset through the UI: strictly binary, ink band
+  for (const [name, file] of Object.entries(FIXTURES)) {
+    const { page } = await newPage(browser);
+    await page.goto(BASE_URL + '/'); await ready(page);
+    await loadPhoto(page, file);
+    for (const preset of ['pet', 'portrait', 'landscape']) {
+      await setRadio(page, 'preset-' + preset);
+      const st = await previewStats(page);
+      uiTable.push({ sample: name, preset, inkPct: +st.inkPct.toFixed(2), nonBinary: st.nonBinary });
+      check(`UI ${name}/${preset}: binary output`, st.nonBinary === 0, 'non-binary px = ' + st.nonBinary);
+      check(`UI ${name}/${preset}: ink 2-25 %`, st.inkPct >= 2 && st.inkPct <= 25, st.inkPct.toFixed(2) + ' %');
+    }
+    await page.close();
+  }
+  // (c) monotonic sweeps through the sliders: ink(d+1) >= ink(d), ink(t+1) >= ink(t). pet: 3 styles; landscape: outline. Parallel pages.
+  const sweep = async (name, file, styles) => {
+    const { page } = await newPage(browser);
+    await page.goto(BASE_URL + '/'); await ready(page);
+    await loadPhoto(page, file);
+    const out = [];
+    for (const style of styles) {
+      await setRadio(page, 'style-' + style);
+      await setSlider(page, 'thickness-slider', 3);
+      const dInk = [], tInk = [];
+      for (let d = 1; d <= 10; d++) { await setSlider(page, 'detail-slider', d); dInk.push((await previewStats(page)).inkPct); }
+      await setSlider(page, 'detail-slider', 6);
+      for (let t = 1; t <= 5; t++) { await setSlider(page, 'thickness-slider', t); tInk.push((await previewStats(page)).inkPct); }
+      out.push({ name, style, dInk, tInk });
+    }
+    await page.close();
+    return out;
+  };
+  const sweeps = (await Promise.all([sweep('pet', FIXTURES.pet, ['outline', 'sketch', 'both']), sweep('landscape', FIXTURES.landscape, ['outline'])])).flat();
+  const mono = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9);
+  for (const r of sweeps) {
+    check(`UI ${r.name}/${r.style}: ink non-decreasing with Detail 1..10`, mono(r.dInk), r.dInk.map((v) => v.toFixed(2)).join(' '));
+    check(`UI ${r.name}/${r.style}: ink non-decreasing with Thickness 1..5 (detail 6)`, mono(r.tInk), r.tInk.map((v) => v.toFixed(2)).join(' '));
+  }
+  fs.writeFileSync(path.join(RESULTS_DIR, 'ink-03-ui.json'), JSON.stringify({ presets: uiTable, sweeps }, null, 1));
 });

@@ -86,3 +86,18 @@ DevTools doc, *Delete all IndexedDB storage*: open the **Clear storage** pane, m
 | "Library won't load" | Close other tabs of the app, then reload | DevTools → Application → IndexedDB: check the version, then Delete database |
 | "My pages disappeared" | Was it Incognito, or was site data cleared? | Import a backup; enable persistent storage |
 | "Storage full" | Delete old pages or originals in the app | DevTools → Application → Storage: check usage, then Clear site data as a last resort |
+
+## 5.5 Which failure modes the regression gate executes
+
+🧪 `node tests/run-all.mjs` (2026-12-03, Chromium, real headers via `scripts/serve-local.py`). See [validation/README.md](validation/README.md) for the results.
+
+| Mode | Test |
+|---|---|
+| A (engine never loads, CSP) | spec 01: engine ready under the real CSP, opencv.js 200 as JavaScript, zero CSP violations in page and worker. The watcher is proven with deliberate violations. |
+| C (stuck job) | spec 07: a 3 s job is cancelled, the engine respawns, the next job works, no stale result appears. |
+| F (blocked upgrade) | spec 05: module events, and the UI: status banner, then an alert banner after 10 s, no endless skeleton, recovery when the old tab closes. |
+| G (`VersionError`) | spec 05: disk v99 and a versionchange from another tab both show the Reload banner and never downgrade. |
+| H (quota) | spec 04: `QuotaExceededError` becomes `StorageFullError`, nothing written. |
+| J, K (transactions) | spec 04: a failed save rolls back originals, pages and history together. |
+| Reset blocked by another tab | spec 06: queued reset, Cancel disabled, Esc ignored, finishes when the tab closes. **Finding:** focus is lost to `<body>` after "Try again" appears. |
+| D, E (memory), I (eviction) | Not covered by the app gate. D is covered by the harness heap sample; E and I need real devices. |
