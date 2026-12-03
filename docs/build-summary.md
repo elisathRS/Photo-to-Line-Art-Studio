@@ -1,5 +1,7 @@
 # v1 build summary: who did what
 
+**Live app:** https://phototolineartstudio.netlify.app/ (deployed by the user on Netlify from this repository).
+
 This is the orchestrator's record of how the v1 app was built: which expert did each part, where work was handed from one expert to another, and how each part was reviewed. Every hand-off went **expert → orchestrator → expert**. Commit hashes are on `main`.
 
 ## How it was run

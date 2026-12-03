@@ -2,6 +2,8 @@
 
 A coloring-page generator. Upload a photo or take one with your webcam, and the app turns it into a black-and-white line drawing that you can print or download as a PNG. Every page is kept in a library in your browser.
 
+**Live app: https://phototolineartstudio.netlify.app/**
+
 Built as a Computer Vision final-exam project. Source: https://github.com/elisathrs/photo-to-line-art-studio
 
 - The line art is made by **OpenCV.js** (OpenCV compiled to WebAssembly), which runs in a **Web Worker** so the page stays responsive.
