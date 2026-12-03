@@ -44,6 +44,8 @@ S7 and S8 top-left link "Back to Line-Art Studio" --> /
 - S7 and S8 are real pages (not sheets). Each has a skip link, the first focusable element is "Back to Line-Art Studio" (`nav.backToApp`), then the content, then footer links. The browser Back button also returns to the app; the app comes back in the state it had if no work was in progress.
 - Unsaved work: v1 does not keep an unsaved preview across navigation. So from S3 the Help sheet links to S7/S8 open in a **new tab** (`target="_blank"`, `rel="noopener"`, hidden link-text suffix " (opens in a new tab)") and the work stays put. On S1 and S4 they open in the same tab. The footer links are shown on S1 only.
 - S7 and S8 use the same header chrome (wordmark links to `/`) and the same theme tokens as the app.
+- **Header at narrow widths (320 to 479 px):** "New page" (`nav.newPage`) and "Help" (`nav.help`) become icon-only buttons, 44 by 44 px, each with `aria-label` equal to its text (Sable supplies the icons). The engine status chip moves out of the header row into its own row directly under it, full width, so the wordmark never truncates. From 480 px up, both buttons show icon plus text and the chip sits in the header row.
+- **Static pages, jump list:** Resources (S8, about 45 links in 9 groups) opens with a "On this page" jump list (`nav.onThisPage`), a `nav` of in-page links to each h2, right after the intro. How it works (S7) gets the same list. Every external link shows an external-link icon (`icon-external`, decorative, `aria-hidden`) after its text, plus the hidden suffix " (opens another site)".
 
 ## 3. Main flow
 
@@ -57,7 +59,7 @@ S7 and S8 top-left link "Back to Line-Art Studio" --> /
 | 3b | Drags a photo over the window | Full-window drop overlay | `library.dropHint` |
 | 3c | Taps **Use camera** | Camera view (S2) | `input.camera` |
 
-Empty state shows two buttons: Choose photo (primary, prominent style) and Use camera (secondary). The drop hint `input.dropZone` sits below.
+Empty state: the view's `h1` is `library.emptyTitle` (replacing `library.title`, which is the h1 only when the grid shows), then the short body `library.empty`, then two buttons: Choose photo (primary, prominent style) and Use camera (secondary). The drop hint `input.dropZone` sits below and is hidden when `(hover: none)` (phones and tablets can't drag from another window), so touch users never see an instruction they can't follow. The full-window drop overlay still works wherever a drop is possible.
 If the library is not empty the home screen is the grid (§3.7) and a "New page" button in the header does the same as Choose photo; the empty state is not shown.
 
 ### 3.2 Choose a photo (file picker and drag-drop)
@@ -71,7 +73,7 @@ If the library is not empty the home screen is the grid (§3.7) and a "New page"
 ### 3.3 Take a photo (S2) and permission denied
 
 1. Tap Use camera. S2 opens with `camera.starting`; the browser's permission prompt appears now, not before.
-2. Granted: live view (`camera.ready` announced), a round shutter button (accessible name `camera.shutter`), Close camera top-left, and "Choose photo instead" (`input.choose`) always visible below the preview.
+2. Granted: a header row above the frame holds Close camera (`camera.close`, top-left, never over the video). Below it the live view (`camera.ready` announced), then a round shutter button (accessible name `camera.shutter`) and, beside or under it, one "Choose photo instead" link-button (`camera.chooseInstead`). That is the only place the fallback appears while the camera is live; it is not repeated inside the frame or in an error block while the live view is showing. (In the denied/none states the camera area is replaced by the message, and the message's own Choose photo button is then the only fallback, so it is still shown once.)
 3. Shutter: freeze frame, show Retake and Use this photo. Use this photo goes to S3. Every track is stopped when leaving S2 (Loom).
 4. Denied or blocked: `error.cameraDenied` inline in S2 with one button, Choose photo. No dead end; the camera area is replaced by the message.
 5. No camera: `error.cameraNone`, same fallback. Camera busy: `error.cameraInUse`, button Try again.
@@ -81,19 +83,27 @@ Keyboard: Space/Enter on the shutter takes the photo; Esc closes S2 and returns 
 
 ### 3.4 Adjust (S3)
 
-Layout: preview fills the view; bottom glass panel holds controls; bottom toolbar has the primary action.
+**Layout.** The preview fills the view. Controls live in one docked, non-modal glass panel at the bottom (the page behind stays usable, no focus trap). There is **no separate bottom toolbar**: the primary action, Save page, is the panel's footer row, so the panel is the only thing at the bottom edge. The panel never covers more than about 45 % of the viewport height; the preview stays visible above it.
 
-Controls, in tab order:
-1. "Start over" button (`adjust.discard`): returns to S1. If settings were changed and nothing is saved, an alert asks first (`adjust.discardConfirmTitle`, `adjust.discardConfirmText`, destructive "Start over", Cancel); otherwise it returns at once.
-2. Compare toggle (`adjust.compare`, "Original"), a toggle button with `aria-pressed`. The label never changes; the pressed state does (filled, not colour-only). On: the same frame shows the original photo, polite announcement `adjust.showingOriginal`. Off: `adjust.showingPage`. It switches itself off when the user moves a slider, picks a preset or style (so they see the effect of the change), and is disabled until the first result exists. Press and hold on the preview on touch is an optional extra, never the only way. Print and Save always use the coloring page, whatever the toggle shows.
-3. Preset group: Pet, Portrait, Landscape (radio group, one selected or none = Custom).
-4. Style group: Outline, Sketch, Both (radio group, selected shows a checkmark).
-5. Detail slider 1 to 10 (labels "Fewer lines" left, "More lines" right; shows `adjust.detailValue`).
-6. Thickness slider 1 to 5 (Thin to Thick; `adjust.thicknessValue`).
-7. Save page (primary).
+**Phones (under 900 px).** Space is tight (a full panel is about 520 px tall), so the panel shows only what most people need:
+- Detail slider, Thickness slider, Save page (footer).
+- A disclosure button "More options" (`adjust.moreOptions`, `aria-expanded`, `aria-controls`) that reveals Preset and Style. Closed by default on every visit; the open or closed state is remembered for the session only. When open, the panel body scrolls inside its own region; the Save page footer stays pinned and visible.
+- Because Preset and Style are hidden by default, the first-run default (Pet preset, thickness at least 2) still applies and is simply not displayed until the disclosure is opened.
+
+**900 px and wider.** Same panel as a right-hand column; Preset and Style are always shown (no disclosure), and Save page is still the panel footer.
+
+**Controls, in tab order** (the header carries the first two):
+1. "Start over" (`adjust.discard`), a text button at the header's leading edge. This is the **only** leave action on S3: there is no back chevron and no second "Back". It returns to S1. If settings were changed and nothing is saved, an alert asks first (`adjust.discardConfirmTitle`, `adjust.discardConfirmText`, destructive "Start over", Cancel); otherwise it returns at once. The browser Back button does the same as Start over, including the alert.
+2. Compare toggle (`adjust.compare`, "Original"), a toggle button with `aria-pressed`, in the header's trailing edge. The label is short and constant ("Original" is 8 characters and fits the 44 px high target at 320 px width without wrapping); the pressed state changes (filled, not colour-only, plus `aria-pressed`). On: the same frame shows the original photo, polite announcement `adjust.showingOriginal`. Off: `adjust.showingPage`. It switches itself off when the user moves a slider, picks a preset or style (so they see the effect of the change), and is disabled until the first result exists. Press and hold on the preview on touch is an optional extra, never the only way; if built, the preview needs `touch-action: manipulation`, `-webkit-touch-callout: none` and `user-select: none` so a long press doesn't open the image menu or select text. Print and Save always use the coloring page, whatever the toggle shows.
+3. Detail slider 1 to 10. Visible: the label "Detail", end labels "Fewer lines" and "More lines", and a short readout `adjust.detailReadout` ("6 / 10") at the trailing end of the label row. The long form `adjust.detailValue` ("Detail 6 of 10") is only the `aria-valuetext`, so the visible text is not repeated for a screen reader.
+4. Thickness slider 1 to 5. Same pattern: label "Line thickness", end labels Thin and Thick, readout `adjust.thicknessReadout` ("3 / 5"), long form only in `aria-valuetext` (`adjust.thicknessValue`).
+5. "More options" disclosure (phones) which reveals, in this order: Preset group (Pet, Portrait, Landscape; radio group) and Style group (Outline, Sketch, Both; radio group). On 900 px and wider these two groups come after Compare and before the sliders, as in the visual order.
+6. Save page (primary), panel footer.
+
+**Selection marks.** Preset chips show the selected preset with a checkmark plus tint (they can all be unselected, so a mark is needed). The Style group is a segmented control: the selected segment is shown as a raised pill (filled, with a visible edge), **not** a checkmark; exactly one segment is always selected, so there is no unselected state to explain. Neither is colour-only (WCAG 1.4.1: the pill's shape/elevation and the chip's checkmark carry the state).
 
 Rules:
-- Presets set detail, thickness and style (values from `LineArt.PRESETS`, Iris). Selecting one updates the sliders at once. **Selection is derived, not stored:** a chip shows as selected exactly while the current (detail, thickness, style) equals that preset's values. So it deselects on the first `input` event that makes any of the three differ (immediately, not after the 150 ms debounce), and it re-selects if the user lands back on the exact values. When nothing matches, no chip is selected and no "Custom" chip exists. Deselection is silent (no announcement; the user is on the slider). The chip's width must not change when its checkmark appears or goes (reserve the slot), so the row does not jump mid-drag.
+- Presets set detail, thickness and style (values from `LineArt.PRESETS`, Iris). Selecting one updates the sliders at once. **Selection is derived, not stored:** a chip shows as selected exactly while the current (detail, thickness, style) equals that preset's values. So it deselects on the first `input` event that makes any of the three differ (immediately, not after the 150 ms debounce), and it re-selects if the user lands back on the exact values. When nothing matches, no chip is selected; there is no "Custom" chip and no spoken "Custom" value (the key `adjust.presetCustom` is removed). Deselection is silent (no announcement; the user is on the slider). The chip's width must not change when its checkmark appears or goes (reserve the slot), so the row does not jump mid-drag.
 - Library has no filter or sort in v1: newest first, shown as the caption `library.sort`.
 - Default on entry: preset "Portrait" is not assumed; the app opens with the last used settings (from the `settings` store) or the Pet preset on first run, with thickness at least 2 (print tip).
 - Live preview: each change schedules a regeneration after 150 ms of no input (debounce); only the latest request matters; older results are dropped. While a regeneration runs the preview stays visible but dimmed with `work.updating`; the controls stay usable. A regeneration slower than 1 s shows the `work.inProgress` indicator with Cancel.
@@ -120,18 +130,21 @@ Cancel at the load stage never cancels the download (nothing to cancel for the u
 
 ### 3.6 Save to library (S3 to S1/S4)
 
-1. User taps **Save page**. A small sheet opens (one sheet) with a text field "Name" (`save.nameLabel`) prefilled with the file name without extension, or "Untitled page" (`save.namePlaceholder`), and buttons Save (primary) and Cancel. Enter in the field submits. Name max 80 characters; empty becomes "Untitled page" with no error (v1: `page.renameError` is used only on Rename).
+0. **Sheets and dialogs, all widths (applies to the whole file).** Save, Rename and Print are **centred dialogs** at every width (solid surface, not glass; `role="dialog"`, modal, focus trapped). Help is a **bottom sheet under 900 px** and a centred dialog from 900 px up. Storage (S6b) **replaces the Help content in place** inside the same sheet, with a Back button (`nav.backToPage`) at its top-left that returns to Help; it is not a second sheet. Alerts (Reset, Start over, Delete originals) are `alertdialog`, solid, centred. Glass is for the docked panel, header and toolbars only, never for dialogs or alerts, so text on them keeps full contrast.
+1. User taps **Save page**. A centred dialog opens (one dialog) with a text field "Name" (`save.nameLabel`) prefilled with the file name without extension, or "Untitled page" (`save.namePlaceholder`), and buttons Save (primary) and Cancel. Enter in the field submits. Name max 80 characters; empty becomes "Untitled page" with no error (v1: `page.renameError` is used only on Rename).
 2. Pressed state at once; the Save button shows `save.inProgress`. One transaction writes page, thumbnail and (optionally) the original (Ledger).
-3. Success: sheet closes, toast `save.success` with **Open** for 6 s (toasts with an action last 6 s, others 4 s); the view returns to S1 and the new card is first (newest first). After the first-ever save the app calls `navigator.storage.persist()`; if (and only if) it resolves true, show `save.firstPersist` once.
+3. Success: dialog closes, toast `save.success` with **Open** for 6 s (toasts with an action last 6 s, others 4 s); the view returns to S1 and the new card is first (newest first). After the first-ever save the app calls `navigator.storage.persist()`; if (and only if) it resolves true, show `save.firstPersist` once, **after** `save.success` ends (see toast rules below).
+
+**Toast rules.** One toast at a time; others wait in a queue and appear when the current one ends (so `save.firstPersist` follows `save.success`, never covers it). Timers: 4 s, or 6 s when the toast has an action (Saved has Open, so 6 s). Pointer hover and keyboard focus both pause the timer and it restarts at full length on leave. The `{title}` in toast text is truncated to about 30 characters with an ellipsis (`page.downloadStarted`); the full title stays in the library. A toast never holds the only copy of important information.
 4. Failures: `error.storageFull` inline in the sheet (button Manage storage, which opens S6 Storage); `error.saveFailed` (button Try again); `error.dbBlocked` / `error.dbOpenFailed` banners as in §6. The user's preview and settings are kept on any failure.
 5. Quota check: if `estimate()` is over 80 % after a save, the banner `storage.nearlyFull` appears on S1.
 
 ### 3.7 Library grid (S1)
 
-- Grid of cards, newest first, each: thumbnail (alt `page.imageAlt`), title, date. A card is one link named `library.cardLabel`; a separate "More actions" button (`library.cardMenu`) sits in the card corner.
+- Grid of cards, newest first, each: thumbnail (alt `page.imageAlt`), title, date. A card is a **container** (not itself a link or button). Inside it, one link wraps the thumbnail and title (accessible name `library.cardLabel`) and a **sibling** "More actions" button (`library.cardMenu`) sits in the card corner. Nothing interactive is nested inside another interactive element.
 - Card actions (menu): Open, Rename, Download PNG, Print, Delete. All reachable by keyboard; no hover-only actions (the More button is always visible).
-- Open: S4 shows the page large with toolbar: Back, Print (primary), Download PNG, Rename, Delete, and "Adjust" (re-opens S3 with the saved settings if the original was kept; hidden if not).
-- Rename: small sheet with a field (`page.renameTitle`); empty name → `page.renameError`; Enter saves; Esc cancels.
+- Open: S4 shows the page large. **Header:** Back (`nav.backToPage`, leading) and a More menu (`nav.more`, trailing) containing, in order: Rename, Adjust (re-opens S3 with the saved settings if the original was kept; the item is omitted if not), Delete (last, destructive style, undoable). **Docked bottom bar:** Print (primary) and Download PNG. From 900 px up there is no bottom bar: Print and Download PNG sit at the top of the right-hand panel, and Rename, Adjust and Delete stay in the header More menu. There is no second "More" anywhere on S4.
+- Rename: centred dialog with a field (`page.renameTitle`); empty name → `page.renameError`; Enter saves; Esc cancels.
 - Download PNG: starts a download named `<title>.png` (illegal file characters replaced); toast `page.downloadStarted`.
 - Delete: card disappears with a short animation, toast `delete.undo` with Undo for 6 s, announced politely. Undo restores the card in its place and announces `delete.undone`. **Decision (Wave 2): deletion is deferred.** The card is hidden at once, but the record is only deleted when the 6 s toast expires or is dismissed. Undo just un-hides it, so nothing has to be rewritten. If the tab is closed or reloaded inside the window, the page is still there next time (forgiving; never half-deleted). A second delete while a toast is showing commits the first one immediately and shows a new toast. Print, Download and opening a hidden page are impossible during the window because it is hidden.
 - Empty after deleting the last page: the empty state returns.
