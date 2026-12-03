@@ -66,13 +66,15 @@
 
   /* control edges and unfilled tracks: >= 3:1 against thin glass over the busiest backdrop */
   --color-control-edge: #5c5c66;
-  --color-control-track: rgba(60, 60, 67, 0.28);
+  --color-control-track: rgba(60, 60, 67, 0.28);   /* unfilled track body */
+  --color-control-track-edge: #5c5c66;             /* 1px border of the unfilled track: the >= 3:1 boundary (S-7) */
   --color-control-fill: #ffffff;     /* slider thumb, segmented selected pill */
 
   /* the coloring page: never themed */
   --color-paper: #ffffff;
   --color-ink: #000000;
-  --paper-filter: none;              /* dark mode may soften the white (display only, never saved/printed) */
+  --paper-filter: none;              /* dark mode softens the white: on-screen preview, thumbnails and page view only.
+                                        NOT on the original photo, never on saved/exported/printed pixels */
   --paper-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 10px 30px rgba(0, 0, 0, 0.14);
 
   /* ---------- glass materials ---------- */
@@ -90,6 +92,9 @@
   --glass-fallback-fill: #f9f9fb;                    /* solid, same layout, reduced transparency / no blur */
   --glass-fallback-stroke: rgba(60, 60, 67, 0.2);
   --scrim: rgba(0, 0, 0, 0.35);                      /* dim layer behind dialogs and over bright photos */
+  /* floating solid-ish items (compare toggle, working indicator, menus): thick fill, NO blur (S-12) */
+  --float-fill: var(--glass-fill-thick);
+  --float-filter: none;
 
   /* ---------- shape ---------- */
   --radius-xs: 6px;
@@ -126,10 +131,23 @@
   --icon-size-s: 20px;               /* toasts, banners, chip leading icons */
   --icon-size-xs: 16px;              /* check inside chips */
   --shutter-size: 72px;              /* camera shutter */
-  --dialog-width: 420px;             /* alert, Save, Rename, Print */
-  --dialog-width-wide: 520px;        /* Help / Storage */
+  --dialog-max: 420px;               /* alert, Save, Rename, Print: width: min(var(--dialog-max), 100vw - 2*space-4) */
+  --dialog-max-wide: 520px;          /* Help / Storage sheet */
   --toast-max: 480px;
-  --dock-height: 0px;                /* Loom sets this to the height of a docked bottom panel so toasts sit above it */
+  --sheet-max-height: 70vh;          /* modal Help sheet */
+  --grabber-width: 36px;
+  --grabber-height: 5px;
+  --segment-padding: 3px;            /* inner padding of the segmented control */
+  --segment-min-width: 72px;
+  --chip-row-gap: var(--space-2);    /* >= 8px between wrapped chip rows (S-9) */
+  --chip-check-slot: var(--icon-size-xs);   /* reserved width for the check so selecting never changes chip width */
+  --opacity-disabled: 0.45;
+  --opacity-dimmed: 0.6;             /* preview while regenerating (paper only) */
+  --dock-height: 0px;                /* Loom sets this to the measured height of the docked bottom panel (< 900px) so toasts sit above it */
+  --toast-bottom: calc(var(--space-4) + var(--safe-bottom) + var(--dock-height));
+  --toast-duration: 4000ms;          /* info toasts; paused on hover/focus */
+  --toast-duration-action: 6000ms;   /* Undo / Saved (carry an action); paused on hover/focus */
+  --print-footer-size: 9pt;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -153,6 +171,11 @@
   --motion-base: 200ms;              /* toast, popover */
   --motion-slow: 250ms;              /* sheet and dialog morph */
   --press-scale: 0.97;               /* removed under reduced motion */
+  --hover-lift: -2px;                /* card hover translateY; 0 under reduced motion */
+  --spinner-duration: 1s;
+  --spinner-play-state: running;     /* paused under reduced motion: spinner shows static */
+  --indeterminate-duration: 1.4s;
+  --capture-flash-duration: 120ms;   /* camera shutter flash; 0 under reduced motion (freeze-frame appears instantly, no flash) */
 
   /* ---------- layers ---------- */
   --z-content: 0;
@@ -195,9 +218,10 @@
 
     --color-control-edge: #a0a0ac;
     --color-control-track: rgba(235, 235, 245, 0.3);
+    --color-control-track-edge: #a0a0ac;
     --color-control-fill: #f4f4f6;
 
-    --paper-filter: brightness(0.94);   /* proposal: softens the white glow in dark UI; display only */
+    --paper-filter: brightness(0.94);   /* decision: softens the white glow in dark UI; display only (see --paper-filter above) */
     --paper-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.55);
 
     --glass-fill: rgba(28, 28, 32, 0.78);
@@ -259,6 +283,7 @@ html[data-glass="solid"] {
     --glass-edge: var(--color-control-edge);
     --color-separator: var(--color-control-edge);
     --color-control-track: var(--color-control-edge);
+    --color-control-track-edge: var(--color-control-edge);
     --focus-width: 3px;
   }
 }
@@ -272,6 +297,17 @@ html[data-glass="solid"] {
     --motion-base: 0ms;
     --motion-slow: 0ms;
     --press-scale: 1;
+    --hover-lift: 0px;
+    --spinner-play-state: paused;
+    --capture-flash-duration: 0ms;
+  }
+  /* Belt and braces (S-14): any keyframe animation runs once, instantly, and returns to its
+     un-animated base style (no fill-mode), so spinners and the indeterminate bar render static. */
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -288,6 +324,9 @@ html[data-glass="solid"] {
     --glass-edge: CanvasText;
     --glass-highlight: 0 0 0 0 transparent;
     --glass-fallback-fill: Canvas;
+    --color-text-on-accent: HighlightText;   /* label on a Highlight fill */
+    --color-text-on-danger: Canvas;          /* danger fill is CanvasText */
+    --color-control-track-edge: ButtonText;
     --color-bg: Canvas;
     --color-surface: Canvas;
     --color-text: CanvasText;
@@ -301,10 +340,17 @@ html[data-glass="solid"] {
     --focus-color: Highlight;
     --focus-width: 3px;
     --focus-halo: transparent;
-    --shadow-1: none;
-    --shadow-2: none;
-    --shadow-3: none;
+    --shadow-1: 0 0 0 0 transparent;
+    --shadow-2: 0 0 0 0 transparent;
+    --shadow-3: 0 0 0 0 transparent;
     --paper-filter: none;
+    --paper-shadow: 0 0 0 0 transparent;
+  }
+  /* Paper frames keep white paper + black ink (they are the artwork). Class names Loom must use:
+     .paper, .paper-frame, .thumb (library thumbnail), .page-view, .camera-frame */
+  .paper, .paper-frame, .thumb, .page-view, .camera-frame {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
   }
 }
 
@@ -326,10 +372,10 @@ html[data-glass="solid"] {
     --glass-edge: transparent;
     --glass-highlight: 0 0 0 0 transparent;
     --paper-filter: none;
-    --paper-shadow: none;
-    --shadow-1: none;
-    --shadow-2: none;
-    --shadow-3: none;
+    --paper-shadow: 0 0 0 0 transparent;
+    --shadow-1: 0 0 0 0 transparent;
+    --shadow-2: 0 0 0 0 transparent;
+    --shadow-3: 0 0 0 0 transparent;
     --motion-fast: 0ms;
     --motion-base: 0ms;
     --motion-slow: 0ms;

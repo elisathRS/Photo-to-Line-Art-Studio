@@ -24,6 +24,7 @@ Full list and values: `tokens.css`. Names Loom will use most:
 | Glass | `--glass-fill` (thin), `--glass-fill-thick`, `--glass-stroke`, `--glass-edge`, `--glass-highlight`, `--glass-filter`, `--glass-blur`, `--glass-fallback-fill`, `--scrim` |
 | Shape | `--radius-xs` 6, `-s` 10, `-m` 14, `-l` 22, `-xl` 28, `-capsule` |
 | Space | `--space-1..8` = 4, 8, 12, 16, 20, 24, 32, 48 px |
+| Size (see 10c) | `--dialog-max`, `--dialog-max-wide`, `--toast-max`, `--toast-bottom`, `--dock-height`, `--shutter-size`, `--sheet-max-height`, `--opacity-disabled`, `--opacity-dimmed`, `--float-fill`, `--float-filter`, `--spinner-duration`, `--hover-lift` |
 | Size | `--target-min` 44, `--control-height`, `--control-height-s` 36, `--icon-size` 24, `--toolbar-height` 56, `--slider-track-height` 6, `--slider-thumb-size` 28, `--panel-width` 340, `--card-min` 160, `--content-max`, `--reading-max`, `--safe-*` |
 | Elevation | `--shadow-1` (cards), `--shadow-2` (glass), `--shadow-3` (dialogs), `--paper-shadow` |
 | Focus | `--focus-color`, `--focus-width`, `--focus-offset`, `--focus-halo` |
@@ -99,13 +100,13 @@ Shared: height `--control-height` (44), padding-inline `--space-5`, `--radius-ca
 | Destructive, quiet | `.btn.btn-danger-quiet` | `--color-danger-soft` | `--color-danger-text` | none | Delete / Reset app data trigger in lists and settings. |
 | Icon-only | `.btn.btn-icon` | as plain | icon | none | 44x44 circle; needs `aria-label`. |
 
-Disabled: `opacity: .45`, `cursor: not-allowed`, no hover, and `aria-disabled`/`disabled` set. Disabled controls are exempt from contrast rules but must still be distinguishable by more than colour (the lower opacity does it). Busy primary button: label stays, a 20 px spinner (section 9) replaces the icon, `aria-busy="true"`. Under forced colours add `border: 1px solid ButtonText` to every `.btn` so shapes stay visible.
+Disabled: `opacity: var(--opacity-disabled)`, `cursor: not-allowed`, no hover, and `aria-disabled`/`disabled` set. Disabled controls are exempt from contrast rules but must still be distinguishable by more than colour (the lower opacity does it). Busy primary button: label stays, a 20 px spinner (section 9) replaces the icon, `aria-busy="true"`. Under forced colours add `border: 1px solid ButtonText` to every `.btn` so shapes stay visible.
 
 ### 5.3 Sliders (Detail 1-10, Line thickness 1-5)
 
 Native `<input type="range">` only (real keyboard and screen-reader behaviour). Style with `appearance: none`.
 - Row: label left (`--text-small` medium, `--color-text`), value right (`--text-small`, `--color-text-secondary`, tabular), then the track full width. Row min-height `--target-min`.
-- Track: height `--slider-track-height`, `--radius-capsule`, unfilled `--color-control-track`, filled portion `--color-accent` (via a `--fill` custom property set by JS from `(value-min)/(max-min)`, or `linear-gradient`). 
+- Track: height `--slider-track-height`, `--radius-capsule`, unfilled `--color-control-track` with a `1px solid var(--color-control-track-edge)` border (3:1 boundary, S-7; edge `#5c5c66` light / `#a0a0ac` dark, ❓ hand-calculated about 3.2-3.3 over the busiest thin glass), filled portion `--color-accent` (via a `--fill` custom property set by JS from `(value-min)/(max-min)`, or `linear-gradient`). 
 - Thumb: `--slider-thumb-size` (28) circle, `--color-control-fill`, `1px solid var(--color-control-edge)`, `--shadow-1`. While dragging: thumb gains a faint thin-glass look (`--glass-fill-thick`, same size; no blur needed) and scale 1.0. **No animation during drag**, the preview just updates ✅ (knowledge docs/05). Hit area of the input is the full 44 px row.
 - Tick marks: optional 1 px ticks every step in `--color-control-edge` at 50 % opacity (decorative).
 - The preview shows a subtle `Generating…` indicator (5.9), never a blocking overlay, while the worker runs.
@@ -139,8 +140,9 @@ Solid content card: `--color-surface`, `--radius-m`, `--shadow-1`, overflow hidd
 - Thumbnail: aspect 4/5 on `--color-paper`, `object-fit: contain`, `padding: var(--space-2)`, 1 px `--color-separator` bottom hairline. Alt text "Coloring page: <title>".
 - Meta row: `padding: var(--space-3)`; title `--text-small` medium, single line ellipsis; date `--text-caption` `--color-text-secondary`.
 - Actions: the whole card is a `<button>`/link that opens the page. A trailing 44x44 `More` icon button opens a menu with Rename, Favorite, Print, Download, Delete (destructive item last, `--color-danger-text`). No hover-only actions: the More button is always visible.
-- Favorite: a filled star-free marker. We draw a small 16 px bookmark glyph (section 9, `icon-save` filled) in the top-right of the thumbnail, on a `--glass-fill-thick` capsule 28x28.
-- Hover (pointer): `--shadow-2`, translateY(-2px) over `--motion-fast` (no movement under reduced motion). Pressed: scale `--press-scale`.
+- No Favorite and no bookmark marker in v1. Card menu items, in order: Open, Rename, Download PNG, Print, Delete (last, `--color-danger-text`, `icon-trash`).
+- Hover (pointer): `--shadow-2`, `transform: translateY(var(--hover-lift))` over `--motion-fast` (token is 0 under reduced motion). Pressed: scale `--press-scale`.
+- Delete / restore motion: on delete the card collapses (opacity to 0 and width/height to 0, `--motion-base` `--ease-out`) and the grid reflows; Undo reverses it. Under reduced motion both are instant (the tokens are 0 ms).
 - Selected/focused: standard focus ring, outside the card.
 - Empty library: no card; a centred block with a 64 px original line icon, one sentence, and the primary button.
 
@@ -162,10 +164,10 @@ Thick glass, `--radius-l`, padding `--space-3 --space-4`, max-width 480 px, icon
 |---|---|---|---|
 | Loading engine | spinner | `--color-accent` | `role="status"`, `aria-live="polite"`; banner stays until ready; after timeout adds Retry |
 | Working (generating) | spinner | `--color-accent` | `role="status"`; has Cancel; preview dims to 0.6 opacity only on the paper |
-| Done / saved | check | `--color-success` | `role="status"`; auto-dismiss 4 s; hover/focus pauses |
+| Done / saved | check | `--color-success` | `role="status"`; Saved auto-dismisses after `--toast-duration-action` (6 s, it carries Open); hover/focus pauses (see 10c) |
 | Error | alert | `--color-danger-text` | `role="alert"`; no auto-dismiss; shows the fix and Retry |
 | Info (offline, storage nearly full) | info | `--color-warning` | `role="status"` |
-| Undo (after delete) | undo | `--color-text` | action "Undo", stays 8 s |
+| Undo (after delete) | undo | `--color-text` | action "Undo", stays `--toast-duration-action` (6 s) |
 
 Position: a banner (loading, offline, storage) spans under the header; transient toasts stack bottom-centre, `bottom: calc(var(--space-4) + var(--safe-bottom))`, one visible at a time. Enter: translateY(8px) to 0 and fade, `--motion-base` `--ease-out`. The spinner rotates continuously (1 s linear); under reduced motion it stays static (no rotation) and the text "Working…" carries the state.
 
@@ -218,7 +220,7 @@ All of these resolve in `tokens.css`; no component code changes.
 
 | Condition | Effect |
 |---|---|
-| `prefers-color-scheme: dark` | Dark tokens; paper stays white; `--paper-filter: brightness(.94)` softens the white in the UI only (proposal ❓ from knowledge docs/02; not applied to saved/printed images) |
+| `prefers-color-scheme: dark` | Dark tokens; paper stays white; `--paper-filter: brightness(.94)` softens the white in the UI only. Decision (not a proposal): applied to the preview, library thumbnails and the page view; **not** to the original photo, not to saved/exported/printed pixels |
 | `prefers-reduced-transparency: reduce` | `--glass-filter: none`, fills become `--glass-fallback-fill` (solid `#f9f9fb` / `#1c1c20`), stroke `--glass-fallback-stroke`, no highlight, stronger scrim. MDN marks the query experimental, so also see the next two rows |
 | No `backdrop-filter` support (`@supports not`) | same as above (Firefox older, etc.) |
 | Test hook `html[data-glass="solid"]` | same as above; lets Vera force the fallback where the media query can't be emulated |
@@ -264,16 +266,16 @@ The existing knowledge sprite already passes `03-icons.test.py` for its 6 icons 
 
 Sizes: 24 in toolbars and buttons, 20 in toasts and chips' leading icon, 16 for the check inside chips, 64 (stroke scaled to 1.5 via `stroke-width`) in empty states.
 
-**App icon** (favicon SVG, PNG 192/512, maskable 512, apple-touch-icon 180). Concept, all flat vector, no photo, no text, no Apple hardware ✅ HIG App icons: a white rounded "page" (portrait rectangle, `rx` 12 % of width, centred, 62 % of the canvas height) on a solid `#0a5bd3` square; on the page, one continuous black 6 %-of-width line that draws a simple loop-the-loop scribble ending in a crayon tip (a diagonal capsule in `#ffb84d`) at the lower right. Maskable: keep all artwork inside the central 80 % circle and let the blue fill bleed edge to edge. `theme-color` meta: `#f2f2f7` light, `#0f0f12` dark. **Drawn:** `public/icons/app-icon.svg` (512x512, original, flat, no text). Full-bleed blue square so it doubles as the maskable source; all artwork sits inside the central 80 % circle (radius 204 px, farthest point about 199 px ❓ hand-computed). Exports for Loom: `icon-192.png`, `icon-512.png` rendered with 22 % rounded corners (`rx=112` clip) as purpose "any"; `icon-maskable-512.png` rendered from the square as is; `apple-touch-icon.png` 180 from the square (iOS rounds it itself; no transparency). Favicon: `<link rel="icon" href="/icons/app-icon.svg" type="image/svg+xml">` plus a 32 px PNG `favicon-32.png` and a 48 px `favicon.ico` fallback; at 16 and 32 px the crayon and thin details vanish, so for those sizes render only the white page and a 36 px-stroke scribble (drop the crayon); I can draw that simplified source on request. Nothing here has been rendered ❓.
+**App icon** (favicon SVG, PNG 192/512, maskable 512, apple-touch-icon 180). Concept, all flat vector, no photo, no text, no Apple hardware ✅ HIG App icons: a white rounded "page" (portrait rectangle, `rx` 12 % of width, centred, 62 % of the canvas height) on a solid `#0a5bd3` square; on the page, one continuous black 6 %-of-width line that draws a simple loop-the-loop scribble ending in a crayon tip (a diagonal capsule in `#ffb84d`) at the lower right. Maskable: keep all artwork inside the central 80 % circle and let the blue fill bleed edge to edge. `theme-color` meta: `#f2f2f7` light, `#0f0f12` dark. **Drawn:** `public/icons/app-icon.svg` (512x512, original, flat, no text). Full-bleed blue square so it doubles as the maskable source; all artwork sits inside the central 80 % circle (radius 204 px, farthest point about 199 px ❓ hand-computed). Exports for Loom: `icon-192.png`, `icon-512.png` rendered with 22 % rounded corners (`rx=112` clip) as purpose "any"; `icon-maskable-512.png` rendered from the square as is; `apple-touch-icon.png` 180 from the square (iOS rounds it itself; no transparency). Favicon: `<link rel="icon" href="/icons/app-icon.svg" type="image/svg+xml">` plus a 32 px PNG `favicon-32.png` and a 48 px `favicon.ico` fallback; at 16 and 32 px the crayon and thin details vanish, so for those sizes render only the white page and a 36 px-stroke scribble (drop the crayon); **Drawn:** `public/icons/favicon.svg` (32x32 viewBox, blue rounded tile, white page, one 2.6-unit scribble, no crayon; hand-designed for 16/32 px, ❓ not yet rendered). Nothing here has been rendered ❓.
 
 ## 10. Screen notes (what Wren's screens look like)
 
-- **Header:** thin glass bar. Left: product name `--text-body` semibold (text only, no logo needed for v1). Right: Studio / Library / How it works / Resources as `.btn-plain` (text + icon at >= 700 px; icon-only with `aria-label` below, collapsing Resources and How it works into a More menu). Active destination: semibold + a 2 px `--color-accent` underline bar (not colour-only).
+- **Header:** thin glass bar: wordmark (`--text-body` semibold), status chip, "New page", "Help" (see 10b and 10c). No Studio/Library tabs; How it works and Resources are footer links and Help-sheet links.
 - **Photo input:** a large dashed drop zone (`1px dashed var(--color-control-edge)` is not enough for a 3:1 shape: use 2 px), `--radius-l`, `--color-surface` fill, centred title-3 headline, one sentence, then primary "Choose photo" and secondary "Use camera". Drag-over: border `--color-accent` + `--color-accent-soft` fill, no motion.
 - **Camera:** live video in the paper frame (`--radius-m`), a 72 px shutter button as a capsule with a 4 px `--color-text-on-accent` ring, inside a thin-glass bar at the bottom of the frame. This is the one place glass overlaps the photo for a long time, so the bar uses `--glass-fill-thick`.
 - **Preview:** paper frame centred on `--color-bg`; compare toggle (5.6); Generating indicator as a small thick-glass capsule at the top of the frame.
 - **Controls panel / sheet:** order Detail, Line thickness, Style, Presets, then primary Save page. Group spacing `--space-5`, row spacing `--space-3`, 1 px `--color-separator` between groups.
-- **Library:** title-2 page title, filter/sort as a segmented control if Wren adds it, card grid (5.7).
+- **Library:** title-2 page title, then the card grid (5.7). No filter or sort in v1 (Wren's decision); the grid is newest-first.
 - **Static pages:** single reading column on `--color-surface`, h1 title-1, h2 title-3, body 17/1.45, links `--color-accent-text` underlined.
 
 ## 10b. Wave 2 additions (review of `ux-flows.md` and `copy.md`, 2026-12-02)
@@ -323,6 +325,67 @@ These **supersede** conflicting lines in sections 3, 5 and 10 above (the older t
 - Both pages read the same tokens, so dark, reduced-transparency, forced-colors and print all work. In dark mode the page is the solid surface (no glass but the header).
 
 **Dark mode paper (accepted by Atlas):** `--paper-filter: brightness(0.94)` applies to every on-screen paper element (preview, card thumbnails, S4 image) and never to exported or printed pixels. Not a proposal any more.
+
+## 10c. Wave 3: Wren's review S-1 to S-18 (2026-12-03)
+
+Supersedes anything above that conflicts. Already covered by my earlier follow-up (commit 59371db, section 10b) and only refined here: S-2 header, the Favorite removal in S-8, the dark-paper decision in S-16, the Undo/Saved 6 s part of S-3, and the first drafts of the S-4 recipes and S-5 end labels. All ❓ unrendered.
+
+**S-1 phones (below 900 px).** The controls are a **docked, non-modal panel**: no scrim, no focus trap, page behind stays usable. The preview shrinks to fit above it: `.preview { height: calc(100dvh - var(--toolbar-height) - var(--dock-height) - safe areas) }`, and Loom writes the measured panel height to `--dock-height` (ResizeObserver). The word "sheet" is used **only for the modal Help/Storage sheet** (`--sheet-max-height`, `--dialog-max-wide`, grabber `--grabber-width` x `--grabber-height`, scrim). Save, Rename and Print are centred solid dialogs at all widths (`--dialog-max`). Replace "bottom sheet (< 900 px)" in section 3 with "docked panel" for controls.
+
+**S-2 header.** Wordmark, status chip, "New page", "Help". Nothing else. How it works and Resources are footer links plus links inside the Help sheet.
+
+**S-3 feedback channels.**
+| Situation | Where it shows | Timing |
+|---|---|---|
+| Undo, Saved (carry an action) | toast | `--toast-duration-action` 6 s |
+| Other info toasts | toast | `--toast-duration` 4 s |
+| Any toast | pauses on hover and on focus-within; resumes on leave/blur; keyboard-reachable action | n/a |
+| Engine loading | header status chip only (no banner) | until ready |
+| Engine timeout or failure | in-flow banner with Retry | until resolved |
+| Generating | inline "Drawing your page…" capsule over the preview with Cancel (`.float-solid`: `--float-fill`, `--float-filter: none`), paper dims to `--opacity-dimmed` | while working |
+Toast position: `bottom: var(--toast-bottom)` (includes safe area and `--dock-height`) so it never covers the docked panel.
+
+**S-4 recipes (complete set).**
+| Component | Recipe |
+|---|---|
+| Status chip | `.status-chip`: capsule, `--control-height-s` high, `--float-fill`, `--glass-fallback-stroke` border, `--icon-size-s` icon + `--text-small`; reserved icon slot so text doesn't shift. Below 480 px it drops to **its own row** under the header, full width, centred |
+| Drop overlay | full-window `--scrim`; 2 px dashed `--color-accent` frame inset `--space-4`; centred solid `--color-surface` card with the hint in `--text-title-3`; `pointer-events: none` so the drop lands; no motion |
+| Skeleton | `.skeleton`: static `--color-surface-sunken` blocks in card shape (4/5 thumb + two text lines), `aria-hidden`, no shimmer |
+| Text field | height `--control-height`, `--radius-m`, fill `--color-surface-sunken`, `1px solid var(--color-control-edge)`, label above, error = `--color-danger` border + icon + message below, focus ring 5.1 |
+| Popover menu | `.menu`: `--float-fill`, `--radius-m`, `--shadow-2`, items `--control-height` high, destructive last; closes on Esc and outside click, focus returns to trigger |
+| Progress bar | native `<progress>`; determinate: value fills `--color-accent` over `--color-control-track` with `--color-control-track-edge` border; indeterminate: a 40 % segment sliding over `--indeterminate-duration` linear; **under reduced motion a static 40 % segment** (the global reduced-motion rule in tokens.css ends the keyframe and the base style shows the segment) |
+| Inline error block | `.inline-error`: `--color-danger-soft` row, `icon-alert` 20 in `--color-danger-text`, message in `--color-text`, one secondary action, optional Details disclosure |
+| Hint / tip callout | `.hint`: `--color-accent-soft` row, `icon-info` 20, `--text-caption`/`--text-small` in `--color-text`; inline in the flow, never a toast |
+| Inline status line (inside sheets and dialogs) | `.inline-status`: one line, `--text-small`, icon + text, `role="status"`; success/error/working variants; sits above the buttons of the dialog |
+| Details disclosure | native `<details>`/`<summary>`: summary 44 px high with a chevron that rotates 90 degrees over `--motion-fast` (instant under reduced motion); body `--text-caption` `--font-mono` on `--color-surface-sunken`, `--radius-s`, selectable |
+
+**S-5 slider.** Caption row under the track: left end label, right end label, `--text-caption`, `--color-text-secondary`, `justify-content: space-between`; the row is `aria-hidden` (values are in `aria-valuetext`). The focus ring is drawn **on the thumb** (`:focus-visible` of the input styles `::-webkit-slider-thumb` / `::-moz-range-thumb` with the 5.1 outline and halo), not only on the track.
+
+**S-6 top layer.** A modal `<dialog>` sits in the browser top layer above everything, including toasts. Therefore feedback produced while a modal is open (saving, error, saved) appears as the dialog's **inline status line**, not as a toast behind it. Toasts resume after the dialog closes. Docked-panel offset: `--dock-height` (set by Loom); toasts use `--toast-bottom`.
+
+**S-8 library card menu.** Open, Rename, Download PNG, Print, Delete. See 5.7 for the delete/restore motion.
+
+**S-9 chips.** Every chip reserves `--chip-check-slot` (16 px) at its leading edge, `visibility: hidden` until selected, so selecting never changes width or reflows the row. Wrapped rows have `row-gap: var(--chip-row-gap)` (8 px) at least; chip hit area is 44 px, so rows with `--control-height-s` visuals still need 8 px between hit areas on touch (use `--control-height` under `(pointer: coarse)`).
+
+**S-10 sizing.** Controls use `min-height: var(--control-height)`, never `height`, so 200 % text zoom grows them. Segmented control: `display: flex; flex-wrap: wrap` (or `grid` stacking to one column) when labels no longer fit, each segment `min-height: var(--control-height)` and `min-width: var(--segment-min-width)`, and the **label is the hit area**: segments fill the full 44 px, the container padding is `--segment-padding`. Section 5.4 "height 44" is replaced by min-height.
+
+**S-11 forced colours.** Paper frames (`.paper`, `.paper-frame`, `.thumb`, `.page-view`, `.camera-frame`) get `forced-color-adjust: none` and a `CanvasText` border (rule lives in tokens.css) so the artwork stays white with black ink. `--color-text-on-accent` becomes `HighlightText`, `--color-text-on-danger` `Canvas`. Selected segment: `Highlight` fill + `HighlightText`.
+
+**S-12 floating items.** The compare toggle and the Generating capsule use `background: var(--float-fill); backdrop-filter: var(--float-filter)` (thick fill, no blur). This replaces `--glass-fallback-fill` in the `.float-solid` description in 10b; the reduced-transparency and forced-colour routes still resolve automatically because `--float-fill` aliases `--glass-fill-thick`.
+
+**S-13 no-shadow value.** Shadow tokens never use `none` (it breaks comma lists such as `var(--glass-highlight), var(--shadow-2)`); they use `0 0 0 0 transparent` in forced-colors and print.
+
+**S-14 reduced motion.** Tokens: `--spinner-duration` 1 s with `--spinner-play-state` (paused when reduced), `--hover-lift` -2 px (0 when reduced), `--capture-flash-duration` 120 ms (0 when reduced). Loom writes `animation: spin var(--spinner-duration) linear infinite; animation-play-state: var(--spinner-play-state)`. tokens.css also has a global reduced-motion rule (duration 0.01 ms, one iteration) so no keyframe loops. Camera: the capture shows the freeze-frame instantly and skips the white flash.
+
+**S-15 tokens for raw values.** `--dialog-max`, `--dialog-max-wide` (replace `--dialog-width*`), `--toast-max`, `--shutter-size`, `--opacity-disabled` 0.45, `--opacity-dimmed` 0.6, `--sheet-max-height`, `--grabber-*`, `--segment-*`, `--chip-*`, `--toast-duration*`, `--print-footer-size`. Components must not hard-code these.
+
+**S-16 paper softening (decision).** `filter: var(--paper-filter)` applies to the preview, library thumbnails and the page view. It does not apply to the original photo (the compare view of the photo, the camera frame, the photo input) and never to exported or printed pixels.
+
+**S-17 print.** The footer line is 9 pt (`--print-footer-size`), pure black, one line. The compare-original image is never printed: `@media print { .compare-original, .compare-toggle { display: none !important } }` (Loom, styles.css), and the printed image is always the line art whatever the toggle state.
+
+**S-18 camera.** Header row of the camera screen: **Close** top-left (plain button, `icon-close` + label), nothing else competing. "Choose photo instead" is a secondary button **below** the frame (not beside Close). Shutter bar rules in 10b stay.
+
+**Library:** no filter or sort in v1 (Wren). Section 10 updated.
 
 ## 11. Hand-off checklist for Loom
 
